@@ -115,6 +115,7 @@ import {
   nextObjectCursor,
   definiteConfirmFailure,
   APIUserAbortError,
+  uploadHeaders,
 } from './runtime';
 export {
   OutputValidationError,
@@ -445,7 +446,7 @@ export class AppManager {
     let confirmed = false;
     let confirming = false;
     try {
-      const urls = uploadURLs(issued, files, {
+      const scheme = {
         request: 'create_signed_upload_url',
         files_param: 'files',
         urls_path: 'r2UploadUrls',
@@ -459,8 +460,11 @@ export class AppManager {
         returns: 'App',
         get: 'retrieve',
         get_id_path: 'appId',
-      });
-      for (const [index, file] of files.entries()) await putUpload(this.api, file, urls[index]!, options);
+      };
+      const urls = uploadURLs(issued, files, scheme);
+      const headers = uploadHeaders(issued, files, scheme);
+      for (const [index, file] of files.entries())
+        await putUpload(this.api, file, urls[index]!, options, headers[index]);
       confirming = true;
       await this.api.apps.confirmUpload(
         issued['versionId'],
@@ -2540,7 +2544,7 @@ export class AgentFileManager {
     let confirmed = false;
     let confirming = false;
     try {
-      const urls = uploadURLs(issued, files, {
+      const scheme = {
         request: 'upload_url',
         url_path: 'putUrl',
         name_param: 'filename',
@@ -2550,8 +2554,11 @@ export class AgentFileManager {
         confirm: 'confirm',
         fail: 'cancel_pending',
         returns: 'AgentFile',
-      });
-      for (const [index, file] of files.entries()) await putUpload(this.api, file, urls[index]!, options);
+      };
+      const urls = uploadURLs(issued, files, scheme);
+      const headers = uploadHeaders(issued, files, scheme);
+      for (const [index, file] of files.entries())
+        await putUpload(this.api, file, urls[index]!, options, headers[index]);
       confirming = true;
       const info = await this.api.files.confirm(
         issued['fileId'],

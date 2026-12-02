@@ -690,14 +690,16 @@ export async function prepareUpload(
     throw new TypeError('Unsupported upload content type');
   return { filename, contentType, size, open };
 }
-export function uploadURLs(
-  response: unknown,
-  files: PreparedUpload[],
-  scheme: { url_path?: string; urls_path?: string; url_field?: string; name_field?: string } & Record<
-    string,
-    unknown
-  >,
-): string[] {
+type UploadScheme = {
+  url_path?: string;
+  urls_path?: string;
+  url_field?: string;
+  name_field?: string;
+  headers_path?: string;
+  headers_field?: string;
+} & Record<string, unknown>;
+export type UploadHeaders = Record<string, string>;
+export function uploadURLs(response: unknown, files: PreparedUpload[], scheme: UploadScheme): string[] {
   if (scheme.url_path) {
     const url = objectFieldValue(response, '', scheme.url_path);
     if (files.length !== 1 || typeof url !== 'string') throw new Error('Invalid presigned upload URL');
@@ -717,10 +719,51 @@ export function uploadURLs(
     names.add(name);
   }
   return files.map((file) => {
-    const row = rows.find((row) => objectFieldValue(row, '', scheme.name_field!) === file.filename);
-    const url = objectFieldValue(row, '', scheme.url_field!);
+    const url = objectFieldValue(uploadRow(rows, file, scheme), '', scheme.url_field!);
     if (typeof url !== 'string') throw new Error('Missing upload URL for a file');
     return url;
+  });
+}
+function uploadRow(rows: unknown[], file: PreparedUpload, scheme: UploadScheme): unknown {
+  return rows.find((row) => objectFieldValue(row, '', scheme.name_field!) === file.filename);
+}
+function isStringMap(value: unknown): value is UploadHeaders {
+  const isObject = typeof value === 'object' && value !== null && !Array.isArray(value);
+  return isObject && Object.values(value).every((entry) => typeof entry === 'string');
+}
+function hasCaseVariantKeys(headers: UploadHeaders): boolean {
+  const names = Object.keys(headers);
+  return new Set(names.map((name) => name.toLowerCase())).size !== names.length;
+}
+function findHeader(headers: UploadHeaders, name: string): string | undefined {
+  const key = Object.keys(headers).find((key) => key.toLowerCase() === name);
+  return key === undefined ? undefined : headers[key];
+}
+function issuedHeaders(value: unknown, file: PreparedUpload): UploadHeaders | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (!isStringMap(value) || hasCaseVariantKeys(value)) throw new Error('Invalid upload headers');
+  const length = findHeader(value, 'content-length');
+  if (length === undefined) return { ...value, 'Content-Length': String(file.size) };
+  if (length !== String(file.size)) throw new Error('Invalid upload headers');
+  return value;
+}
+/** Headers the signing response issued for each file's PUT, or undefined for a legacy response. */
+export function uploadHeaders(
+  response: unknown,
+  files: PreparedUpload[],
+  scheme: UploadScheme,
+): Array<UploadHeaders | undefined> {
+  if (scheme.url_path) {
+    const issued = scheme.headers_path ? objectFieldValue(response, '', scheme.headers_path) : undefined;
+    return files.map((file) => issuedHeaders(issued, file));
+  }
+  const rows = objectFieldValue(response, '', scheme.urls_path!) as unknown[];
+  return files.map((file) => {
+    const issued =
+      scheme.headers_field ?
+        objectFieldValue(uploadRow(rows, file, scheme), '', scheme.headers_field)
+      : undefined;
+    return issuedHeaders(issued, file);
   });
 }
 interface UploadTransport {
@@ -733,11 +776,22 @@ interface UploadTransport {
     controller: AbortController,
   ): Promise<Response>;
 }
+// A typed Blob makes fetch add a content-type of its own; only the issued headers may go out.
+function untypedBody(body: NonNullable<RequestInit['body']>): NonNullable<RequestInit['body']> {
+  return body instanceof Blob ? body.slice(0, body.size, '') : body;
+}
+// An earlier attempt may have stored the object before its response was lost.
+function storedByEarlierAttempt(status: number, attempt: number, issued?: UploadHeaders): boolean {
+  const isRetry = attempt > 0;
+  const isConditional = issued !== undefined && findHeader(issued, 'if-none-match') !== undefined;
+  return status === 412 && isRetry && isConditional;
+}
 export async function putUpload(
   client: UploadTransport,
   file: PreparedUpload,
   url: string,
   options?: RequestOptions,
+  issued?: UploadHeaders,
 ): Promise<void> {
   const parsed = new URL(url);
   if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password)
@@ -754,8 +808,8 @@ export async function putUpload(
         url,
         {
           method: 'PUT',
-          body: source.body,
-          headers: { 'Content-Type': file.contentType, 'Content-Length': String(file.size) },
+          body: issued ? untypedBody(source.body) : source.body,
+          headers: issued ?? { 'Content-Type': file.contentType, 'Content-Length': String(file.size) },
           redirect: 'error',
           credentials: 'omit',
           signal: options?.signal ?? null,
@@ -768,6 +822,7 @@ export async function putUpload(
         return;
       }
       await response.body?.cancel();
+      if (storedByEarlierAttempt(response.status, attempt, issued)) return;
       failure = APIError.generate(response.status, undefined, 'Presigned PUT failed', response.headers);
       if (response.status < 500) throw failure;
     } catch (error) {
