@@ -12,6 +12,8 @@ export class ScheduledRuns extends APIResource {
    * admission at fire time. A flow can have at most 100 scheduled runs. Supports an
    * optional Idempotency-Key; a replay returns the current scheduled run with the
    * original 201 status.
+   *
+   * @deprecated
    */
   create(
     flowID: string,
@@ -24,6 +26,8 @@ export class ScheduledRuns extends APIResource {
   /**
    * Lists upcoming runs by default, including claimed runs awaiting dispatch. Set
    * status=all to include terminal rows. Ordered by runAt ascending.
+   *
+   * @deprecated
    */
   list(
     flowID: string,
@@ -35,6 +39,8 @@ export class ScheduledRuns extends APIResource {
 
   /**
    * Cancel a planned flow run
+   *
+   * @deprecated
    */
   cancel(
     scheduledRunID: string,
@@ -150,6 +156,10 @@ export interface ScheduledRunCreateParams {
    */
   runAt: string;
 
+  /**
+   * For schedule flows, payload fields override stored inputs for this run only.
+   * Other stored fields are kept.
+   */
   payload?: { [key: string]: unknown };
 }
 
