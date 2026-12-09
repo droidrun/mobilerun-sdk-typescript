@@ -2533,6 +2533,92 @@ export class RoutineRunManager {
   }
 }
 
+export type RoutineBatchListPage = PagedObjectPage<RoutineBatch, BatchesAPI.BatchListResponse>;
+export class RoutineBatchManager {
+  constructor(
+    readonly api: Raw,
+    readonly flowID: string,
+  ) {
+    configureObject(this);
+  }
+
+  toJSON(): ReturnType<typeof objectSnapshot> {
+    return objectSnapshot('RoutineBatchManager');
+  }
+
+  fromId(id: string): RoutineBatch {
+    return new RoutineBatch(this.api, this.flowID, id);
+  }
+
+  async get(id: string, options?: RequestOptions): Promise<RoutineBatch> {
+    const info = await this.api.routines.batches.retrieve(
+      id,
+      { flowId: this.flowID },
+      boundOptions(options, [
+        { name: 'batchId', location: 'path', value: id },
+        { name: 'flowId', location: 'path', value: this.flowID },
+      ]),
+    );
+    return new RoutineBatch(this.api, this.flowID, id, info, false, 'data');
+  }
+
+  /**
+   * Creates a batch: a queue of 1 to 1000 items, each run as one flow execution with
+   * its own payload on a phone of the pool, at most `parallelism` at a time. A
+   * failed item is retried up to `backoffLimitPerItem` times; `maxFailedItems` and
+   * `activeDeadlineSeconds` stop the whole batch. Item payloads are validated like
+   * the payload of Run now. Supports an optional Idempotency-Key; a replay returns
+   * the current batch with the original 201 status.
+   */
+  async create(params: BatchesAPI.BatchCreateParams, options?: RequestOptions): Promise<RoutineBatch> {
+    const requestOptions = createRequestOptions(options);
+    const info = await this.api.routines.batches.create(
+      this.flowID,
+      { ...params },
+      boundOptions(requestOptions, [{ name: 'flowId', location: 'path', value: this.flowID }]),
+    );
+    const object = new RoutineBatch(this.api, this.flowID, info['data']['id'], info, true, 'data');
+    return object;
+  }
+
+  list(
+    params?: BatchesAPI.BatchListParams,
+    options?: RequestOptions,
+  ): ObjectPager<RoutineBatch, BatchesAPI.BatchListResponse> {
+    const load = async (
+      page: number,
+    ): Promise<PagedObjectPage<RoutineBatch, BatchesAPI.BatchListResponse>> => {
+      const pageOptions = pageRequestOptions(options, 'page', page, {
+        page: params?.['page'],
+        pageSize: params?.['pageSize'],
+        status: params?.['status'],
+      });
+      const response = await this.api.routines.batches.list(
+        this.flowID,
+        { ...params },
+        boundOptions(pageOptions, [{ name: 'flowId', location: 'path', value: this.flowID }]),
+      );
+      return new PagedObjectPage(
+        (response['items'] ?? []).map(
+          (info) => new RoutineBatch(this.api, this.flowID, info['id'], info, false, ''),
+        ),
+        response,
+        {
+          next: () =>
+            nextObjectPage(
+              response['pagination']['page'],
+              response['pagination']['hasNext'],
+              response['pagination']['pages'],
+              page,
+            ),
+          load,
+        },
+      );
+    };
+    return new ObjectPager(() => load(params?.['page'] ?? 1));
+  }
+}
+
 export type FileObjectListPage = PagedObjectPage<FileObject, FilesAPI.FileListResponse>;
 export class FileObjectManager {
   constructor(readonly api: Raw) {
@@ -6815,115 +6901,7 @@ export class Routine {
         return result;
       },
     };
-    this.batches = {
-      /**
-       * Creates a batch: a queue of 1 to 1000 items, each run as one flow execution with
-       * its own payload on a phone of the pool, at most `parallelism` at a time. A
-       * failed item is retried up to `backoffLimitPerItem` times; `maxFailedItems` and
-       * `activeDeadlineSeconds` stop the whole batch. Item payloads are validated like
-       * the payload of Run now. Supports an optional Idempotency-Key; a replay returns
-       * the current batch with the original 201 status.
-       */
-      create: (
-        params: BatchesAPI.BatchCreateParams,
-        options?: RequestOptions,
-      ): APIPromise<BatchesAPI.BatchCreateResponse> => {
-        const result = this.api.routines.batches.create(
-          this.id,
-          { ...params },
-          boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
-        );
-        return result;
-      },
-      /**
-       * Get a batch
-       */
-      retrieve: (batchID: string, options?: RequestOptions): APIPromise<BatchesAPI.BatchRetrieveResponse> => {
-        const result = this.api.routines.batches.retrieve(
-          batchID,
-          { flowId: this.id },
-          boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
-        );
-        return result;
-      },
-      /**
-       * Suspending stops new items and cancels the running attempts without using a
-       * retry; resuming continues and restarts the deadline clock.
-       */
-      update: (
-        batchID: string,
-        params: Omit<BatchesAPI.BatchUpdateParams, 'flowId'>,
-        options?: RequestOptions,
-      ): APIPromise<BatchesAPI.BatchUpdateResponse> => {
-        const result = this.api.routines.batches.update(
-          batchID,
-          { ...params, flowId: this.id },
-          boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
-        );
-        return result;
-      },
-      /**
-       * Newest first. Filter with `status`.
-       */
-      list: (
-        params?: BatchesAPI.BatchListParams,
-        options?: RequestOptions,
-      ): APIPromise<BatchesAPI.BatchListResponse> => {
-        const result = this.api.routines.batches.list(
-          this.id,
-          { ...params },
-          boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
-        );
-        return result;
-      },
-      /**
-       * Cancels the pending items and the running attempts. Cancelling an already
-       * cancelled batch returns it unchanged.
-       */
-      cancel: (batchID: string, options?: RequestOptions): APIPromise<BatchesAPI.BatchCancelResponse> => {
-        const result = this.api.routines.batches.cancel(
-          batchID,
-          { flowId: this.id },
-          boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
-        );
-        return result;
-      },
-      /**
-       * Ordered by item index. Filter with `status`; add current attempt results with
-       * `include=result`.
-       */
-      listItems: (
-        batchID: string,
-        params?: Omit<BatchesAPI.BatchListItemsParams, 'flowId'>,
-        options?: RequestOptions,
-      ): APIPromise<BatchesAPI.BatchListItemsResponse> => {
-        const result = this.api.routines.batches.listItems(
-          batchID,
-          { ...params, flowId: this.id },
-          boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
-        );
-        return result;
-      },
-      /**
-       * Streams one JSON object per item in index order, including unfinished items with
-       * `result: null`. Only the current attempt is included. Step bodies above 256 KiB
-       * use a response-cap marker; results above 1 MiB replace every step body with that
-       * marker and set `result.truncated: true`. If file metadata is unavailable after
-       * the response has started, the stream ends with an error; retry from the last
-       * cursor. Results remain available while the batch exists.
-       */
-      results: (
-        batchID: string,
-        options?: RequestOptions,
-      ): APIPromise<JSONLDecoder<BatchesAPI.BatchItemWithResult>> => {
-        const result = this.api.routines.batches.results(
-          batchID,
-          { flowId: this.id },
-          boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
-        );
-        return result;
-      },
-    };
+    this.batches = new RoutineBatchManager(this.api, this.id);
     this.scheduledRuns = {
       /**
        * Plan Run now for a future time, using the same devices, payload rules and
@@ -7414,6 +7392,7 @@ export class Routine {
 export type RoutineRunInfo =
   | RoutinesRunsAPI.RunRetrieveResponse
   | ResourcesRoutinesAPI.RoutineVerifyResponse
+  | RoutinesRunsAPI.RunAbortResponse
   | NonNullable<NonNullable<RoutinesRunsAPI.RunListResponse>['items']>[number];
 
 export class RoutineRun {
@@ -7459,18 +7438,6 @@ export class RoutineRun {
   }
 
   /**
-   * Stops the execution between steps and marks it cancelled. Idempotent-ish:
-   * already-terminal executions return 409.
-   */
-  abort(options?: RequestOptions): APIPromise<RoutinesRunsAPI.RunAbortResponse> {
-    const result = this.api.routines.runs.abort(
-      this.id,
-      boundOptions(options, [{ name: 'executionId', location: 'path', value: this.id }]),
-    );
-    return result;
-  }
-
-  /**
    * Redirects (302) to a freshly signed, time-limited image URL for a screenshot
    * captured during this execution. Owner-gated: 404 if the execution or the
    * screenshot does not belong to the caller.
@@ -7482,6 +7449,174 @@ export class RoutineRun {
       boundOptions(options, [{ name: 'executionId', location: 'path', value: this.id }]),
     );
     return result;
+  }
+
+  /**
+   * Stops the execution between steps and marks it cancelled. Idempotent-ish:
+   * already-terminal executions return 409.
+   */
+  abort(options?: RequestOptions): APIPromise<RoutineRun> {
+    const result = this.api.routines.runs.abort(
+      this.id,
+      boundOptions(options, [{ name: 'executionId', location: 'path', value: this.id }]),
+    );
+    return result._thenUnwrap((info) => new RoutineRun(this.api, info['data']['id'], info, false, 'data'));
+  }
+
+  async [Symbol.asyncDispose](): Promise<void> {}
+}
+
+export type RoutineBatchInfo =
+  | BatchesAPI.BatchCreateResponse
+  | BatchesAPI.BatchRetrieveResponse
+  | NonNullable<NonNullable<BatchesAPI.BatchListResponse>['items']>[number];
+
+export class RoutineBatch {
+  constructor(
+    readonly api: Raw,
+    readonly flowID: string,
+    readonly id: string,
+    public info: RoutineBatchInfo | undefined = undefined,
+    private owned = false,
+    private infoRoot = 'data',
+  ) {
+    configureObject(this);
+  }
+
+  toJSON(): ReturnType<typeof objectSnapshot> {
+    return objectSnapshot(
+      'RoutineBatch',
+      this.id,
+      this.info === undefined ? undefined : { status: this.status },
+    );
+  }
+
+  refresh(options?: RequestOptions): APIPromise<BatchesAPI.BatchRetrieveResponse> {
+    const result = this.api.routines.batches.retrieve(
+      this.id,
+      { flowId: this.flowID },
+      boundOptions(options, [
+        { name: 'batchId', location: 'path', value: this.id },
+        { name: 'flowId', location: 'path', value: this.flowID },
+      ]),
+    );
+    return result._thenUnwrap((info) => {
+      this.info = info;
+      this.infoRoot = 'data';
+      return info;
+    });
+  }
+
+  /** Reads the last response without making a request. */
+  get status(): 'pending' | 'running' | 'suspended' | 'succeeded' | 'failed' | 'cancelled' | undefined {
+    return objectFieldValue(this.info, this.infoRoot, 'status') as
+      'pending' | 'running' | 'suspended' | 'succeeded' | 'failed' | 'cancelled' | undefined;
+  }
+
+  /**
+   * Suspending stops new items and cancels the running attempts without using a
+   * retry; resuming continues and restarts the deadline clock.
+   */
+  update(
+    params: Omit<BatchesAPI.BatchUpdateParams, 'flowId'>,
+    options?: RequestOptions,
+  ): APIPromise<BatchesAPI.BatchUpdateResponse> {
+    const result = this.api.routines.batches.update(
+      this.id,
+      { ...params, flowId: this.flowID },
+      boundOptions(options, [
+        { name: 'batchId', location: 'path', value: this.id },
+        { name: 'flowId', location: 'path', value: this.flowID },
+      ]),
+    );
+    return result;
+  }
+
+  /**
+   * Cancels the pending items and the running attempts. Cancelling an already
+   * cancelled batch returns it unchanged.
+   */
+  cancel(options?: RequestOptions): APIPromise<BatchesAPI.BatchCancelResponse> {
+    const result = this.api.routines.batches.cancel(
+      this.id,
+      { flowId: this.flowID },
+      boundOptions(options, [
+        { name: 'batchId', location: 'path', value: this.id },
+        { name: 'flowId', location: 'path', value: this.flowID },
+      ]),
+    );
+    return result;
+  }
+
+  /**
+   * Streams one JSON object per item in index order, including unfinished items with
+   * `result: null`. Only the current attempt is included. Step bodies above 256 KiB
+   * use a response-cap marker; results above 1 MiB replace every step body with that
+   * marker and set `result.truncated: true`. If file metadata is unavailable after
+   * the response has started, the stream ends with an error; retry from the last
+   * cursor. Results remain available while the batch exists.
+   */
+  results(options?: RequestOptions): APIPromise<JSONLDecoder<BatchesAPI.BatchItemWithResult>> {
+    const result = this.api.routines.batches.results(
+      this.id,
+      { flowId: this.flowID },
+      boundOptions(options, [
+        { name: 'batchId', location: 'path', value: this.id },
+        { name: 'flowId', location: 'path', value: this.flowID },
+      ]),
+    );
+    return result;
+  }
+
+  /**
+   * Ordered by item index. Filter with `status`; add current attempt results with
+   * `include=result`.
+   */
+  items(
+    params?: Omit<BatchesAPI.BatchListItemsParams, 'flowId'>,
+    options?: RequestOptions,
+  ): APIPromise<BatchesAPI.BatchListItemsResponse> {
+    const result = this.api.routines.batches.listItems(
+      this.id,
+      { ...params, flowId: this.flowID },
+      boundOptions(options, [
+        { name: 'batchId', location: 'path', value: this.id },
+        { name: 'flowId', location: 'path', value: this.flowID },
+      ]),
+    );
+    return result;
+  }
+
+  /** Wait for the declared success condition; failure raises with the last response. */
+  wait(options: WaitOptions = {}): Promise<BatchesAPI.BatchRetrieveResponse> {
+    return waitFor(
+      options,
+      600000,
+      1000,
+      async (signal, timeout) => {
+        const requestOptions: RequestOptions = { ...options, signal, timeout, maxRetries: 0 };
+        const result = await this.api.routines.batches.retrieve(
+          this.id,
+          { flowId: this.flowID },
+          boundOptions(requestOptions, [
+            { name: 'batchId', location: 'path', value: this.id },
+            { name: 'flowId', location: 'path', value: this.flowID },
+          ]),
+        );
+        this.info = result;
+        this.infoRoot = 'data';
+        const state = result['data']['status'];
+        if ((['succeeded'] as readonly string[]).includes(state)) return { done: true, result };
+        if (
+          (['failed', 'cancelled'] as readonly string[]).includes(state) ||
+          !(['pending', 'running', 'suspended'] as readonly string[]).includes(state)
+        )
+          throw new WaitFailureError(result);
+        return { done: false, result };
+      },
+      retryPoll,
+      30000,
+    );
   }
 
   async [Symbol.asyncDispose](): Promise<void> {}
