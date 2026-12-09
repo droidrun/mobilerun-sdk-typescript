@@ -32,12 +32,13 @@ describe('resource versions', () => {
         hosts: ['string'],
         scopes: ['_lk___klzn__.____uu'],
       },
+      runtimeVersion: 'runtimeVersion',
     });
   });
 
   // Mock server tests are disabled
   test.skip('retrieve: only required params', async () => {
-    const responsePromise = client.compute.functions.versions.retrieve(1, {
+    const responsePromise = client.compute.functions.versions.retrieve('latest', {
       functionId: '550e8400-e29b-41d4-a716-446655440000',
     });
     const rawResponse = await responsePromise.asResponse();
@@ -51,7 +52,7 @@ describe('resource versions', () => {
 
   // Mock server tests are disabled
   test.skip('retrieve: required and optional params', async () => {
-    const response = await client.compute.functions.versions.retrieve(1, {
+    const response = await client.compute.functions.versions.retrieve('latest', {
       functionId: '550e8400-e29b-41d4-a716-446655440000',
     });
   });

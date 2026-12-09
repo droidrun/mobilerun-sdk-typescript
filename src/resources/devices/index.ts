@@ -73,6 +73,12 @@ export {
   type FileUploadParams,
 } from './files';
 export {
+  IdleTimeout,
+  type IdleTimeoutRetrieveResponse,
+  type IdleTimeoutUpdateResponse,
+  type IdleTimeoutUpdateParams,
+} from './idle-timeout';
+export {
   Keyboard,
   type KeyboardClearParams,
   type KeyboardKeyParams,
@@ -137,11 +143,13 @@ export {
   type ScreenshotListResponse,
   type ScreenshotCaptureResponse,
   type ScreenshotListAllResponse,
+  type ScreenshotSaveResponse,
   type ScreenshotListParams,
   type ScreenshotDeleteParams,
   type ScreenshotCaptureParams,
   type ScreenshotImageParams,
   type ScreenshotListAllParams,
+  type ScreenshotSaveParams,
 } from './screenshots';
 export {
   State,

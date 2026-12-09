@@ -8,8 +8,10 @@ import { path } from '../../internal/utils/path';
 
 export class Tasks extends APIResource {
   /**
-   * Returns a paginated list of tasks that have run on the device, along with
-   * pagination metadata.
+   * Deprecated: list a device's tasks with GET /v1/tasks?deviceId={deviceId} (tasks
+   * API). This route will be removed in a later release.
+   *
+   * @deprecated
    */
   list(
     deviceID: string,

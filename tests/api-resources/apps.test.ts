@@ -104,6 +104,7 @@ describe('resource apps', () => {
           contentType: 'application/vnd.android.package-archive',
           fileName: 'J!Q0Ok0bzJb7.apk/i',
           sha256: '210b9798eb53baa4e69d31c1071cf03d212b8ad0ca30cf321e0ea82e120aac26/i',
+          sizeBytes: 0,
         },
       ],
       versionCode: 0,

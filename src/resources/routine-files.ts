@@ -48,7 +48,10 @@ export class RoutineFiles extends APIResource {
 
   /**
    * Redirects (302) to a time-limited (at most 5 minutes) download URL for the file.
-   * 404 when the file does not exist or belongs to someone else.
+   * 404 `file_not_found` when the file does not exist or belongs to someone else;
+   * 410 `file_gone` when it existed and is no longer available; 503
+   * `storage_unavailable` (with `Retry-After`) when storage cannot answer now,
+   * `storage_not_configured` (no `Retry-After`) when storage is not set up.
    */
   download(fileID: string, options?: RequestOptions): APIPromise<void> {
     return this._client.get(path`/routine-files/${fileID}/download`, {
@@ -80,10 +83,23 @@ export namespace RoutineFileListResponse {
   export interface Item {
     id: string;
 
+    /**
+     * @deprecated Deprecated: use file.createdAt.
+     */
     createdAt: string | null;
 
     executionId: string;
 
+    /**
+     * The stored file as files-api describes it. Null when there is no files-api file
+     * for this entry (an older entry without one, or a file files-api no longer
+     * returns).
+     */
+    file: Item.File | null;
+
+    /**
+     * @deprecated Deprecated: use file.filename.
+     */
     filename: string;
 
     /**
@@ -106,9 +122,72 @@ export namespace RoutineFileListResponse {
 
     kind: 'recording' | 'screenshot' | 'file';
 
+    /**
+     * @deprecated Deprecated: use file.mimeType.
+     */
     mimeType: string;
 
+    /**
+     * @deprecated Deprecated: use file.sizeBytes.
+     */
     sizeBytes: number;
+  }
+
+  export namespace Item {
+    /**
+     * The stored file as files-api describes it. Null when there is no files-api file
+     * for this entry (an older entry without one, or a file files-api no longer
+     * returns).
+     */
+    export interface File {
+      id: string;
+
+      attachedTo: File.AttachedTo | null;
+
+      billed: boolean;
+
+      createdAt: string;
+
+      createdBy: string | null;
+
+      /**
+       * Whether the owner may delete this File through DELETE /files/{id}
+       */
+      deletable: boolean;
+
+      deletedAt: string | null;
+
+      deleteReason: 'expired' | 'user' | 'resource' | 'abandoned' | null;
+
+      expiresAt: string | null;
+
+      filename: string;
+
+      md5: string | null;
+
+      mimeType: string;
+
+      /**
+       * Purpose name, see the purposes list.
+       */
+      purpose: string;
+
+      sizeBytes: number;
+
+      source: 'user' | 'agent' | 'workflow' | 'system';
+
+      status: 'pending' | 'ready' | 'deleting' | 'deleted';
+
+      url: string;
+    }
+
+    export namespace File {
+      export interface AttachedTo {
+        id: string;
+
+        type: string;
+      }
+    }
   }
 }
 
