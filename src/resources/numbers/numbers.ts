@@ -4,6 +4,8 @@ import { APIResource } from '../../core/resource';
 import * as Shared from '../shared';
 import * as MessagesAPI from './messages';
 import {
+  MessageDeleteResponse,
+  MessageDeletion,
   MessageListParams,
   MessageListResponse,
   MessageSendParams,
@@ -876,7 +878,9 @@ export declare namespace Numbers {
 
   export {
     Messages as Messages,
+    type MessageDeletion as MessageDeletion,
     type MessageListResponse as MessageListResponse,
+    type MessageDeleteResponse as MessageDeleteResponse,
     type MessageSendResponse as MessageSendResponse,
     type MessageListParams as MessageListParams,
     type MessageSendParams as MessageSendParams,
