@@ -77,6 +77,8 @@ export interface CredentialCreateResponse {
 
 export namespace CredentialCreateResponse {
   export interface Data {
+    id: string;
+
     createdBy: string | null;
 
     credentialName: string;
@@ -87,6 +89,9 @@ export namespace CredentialCreateResponse {
 
     packageName: string;
 
+    /**
+     * @deprecated Opaque legacy pair reference; not a physical storage address.
+     */
     secretPath: string;
 
     /**
@@ -194,6 +199,8 @@ export interface CredentialUpdateResponse {
 
 export namespace CredentialUpdateResponse {
   export interface Data {
+    id: string;
+
     createdBy: string | null;
 
     credentialName: string;
@@ -204,6 +211,9 @@ export namespace CredentialUpdateResponse {
 
     packageName: string;
 
+    /**
+     * @deprecated Opaque legacy pair reference; not a physical storage address.
+     */
     secretPath: string;
 
     /**
@@ -311,6 +321,8 @@ export interface CredentialDeleteResponse {
 
 export namespace CredentialDeleteResponse {
   export interface Data {
+    id: string;
+
     createdBy: string | null;
 
     credentialName: string;
@@ -321,6 +333,9 @@ export namespace CredentialDeleteResponse {
 
     packageName: string;
 
+    /**
+     * @deprecated Opaque legacy pair reference; not a physical storage address.
+     */
     secretPath: string;
 
     /**

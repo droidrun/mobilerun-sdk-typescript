@@ -30,6 +30,7 @@ describe('resource validations', () => {
         hosts: ['string'],
         scopes: ['_lk___klzn__.____uu'],
       },
+      runtimeVersion: 'runtimeVersion',
     });
   });
 

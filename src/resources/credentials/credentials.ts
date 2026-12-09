@@ -46,6 +46,8 @@ export interface CredentialListResponse {
 
 export namespace CredentialListResponse {
   export interface Item {
+    id: string;
+
     createdBy: string | null;
 
     credentialName: string;
@@ -56,6 +58,9 @@ export namespace CredentialListResponse {
 
     packageName: string;
 
+    /**
+     * @deprecated Opaque legacy pair reference; not a physical storage address.
+     */
     secretPath: string;
 
     /**
