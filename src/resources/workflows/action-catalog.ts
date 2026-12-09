@@ -66,14 +66,7 @@ export namespace ActionCatalogRetrieveResponse {
     /**
      * @deprecated Deprecated: use stepName.
      */
-    service:
-      | 'tasks_api'
-      | 'devices_api'
-      | 'agents_api'
-      | 'webhooks'
-      | 'integrations_api'
-      | 'triggers_api'
-      | 'sandbox_api';
+    service: string;
 
     /**
      * Public step name for routine document uses, e.g. files.upload or scripts.run.
@@ -135,14 +128,7 @@ export namespace ActionCatalogListResponse {
     /**
      * @deprecated Deprecated: use stepName.
      */
-    service:
-      | 'tasks_api'
-      | 'devices_api'
-      | 'agents_api'
-      | 'webhooks'
-      | 'integrations_api'
-      | 'triggers_api'
-      | 'sandbox_api';
+    service: string;
 
     /**
      * Public step name for routine document uses, e.g. files.upload or scripts.run.
@@ -188,14 +174,10 @@ export interface ActionCatalogListParams {
    */
   profile?: 'agent_routine';
 
-  service?:
-    | 'tasks_api'
-    | 'devices_api'
-    | 'agents_api'
-    | 'webhooks'
-    | 'integrations_api'
-    | 'triggers_api'
-    | 'sandbox_api';
+  /**
+   * Filter by service name.
+   */
+  service?: string;
 }
 
 export declare namespace ActionCatalog {
