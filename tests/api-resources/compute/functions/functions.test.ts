@@ -32,6 +32,7 @@ describe('resource functions', () => {
         hosts: ['string'],
         scopes: ['_lk___klzn__.____uu'],
       },
+      runtimeVersion: 'runtimeVersion',
     });
   });
 
@@ -89,6 +90,18 @@ describe('resource functions', () => {
   // Mock server tests are disabled
   test.skip('delete', async () => {
     const responsePromise = client.compute.functions.delete('550e8400-e29b-41d4-a716-446655440000');
+    const rawResponse = await responsePromise.asResponse();
+    expect(rawResponse).toBeInstanceOf(Response);
+    const response = await responsePromise;
+    expect(response).not.toBeInstanceOf(Response);
+    const dataAndResponse = await responsePromise.withResponse();
+    expect(dataAndResponse.data).toBe(response);
+    expect(dataAndResponse.response).toBe(rawResponse);
+  });
+
+  // Mock server tests are disabled
+  test.skip('runtimes', async () => {
+    const responsePromise = client.compute.functions.runtimes();
     const rawResponse = await responsePromise.asResponse();
     expect(rawResponse).toBeInstanceOf(Response);
     const response = await responsePromise;

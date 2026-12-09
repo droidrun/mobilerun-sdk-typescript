@@ -50,7 +50,9 @@ describe('resource executions', () => {
     await expect(
       client.workflows.executions.list(
         {
-          flowId: '182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e',
+          agentId: ['182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e'],
+          batchId: '182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e',
+          flowId: ['182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e'],
           from: '2019-12-27T18:11:19.117Z',
           invocationId: '182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e',
           kind: ['live'],
@@ -58,6 +60,7 @@ describe('resource executions', () => {
           orderByDirection: 'asc',
           page: 1,
           pageSize: 1,
+          perFlow: 1,
           search: 'x',
           status: 'pending',
           to: '2019-12-27T18:11:19.117Z',

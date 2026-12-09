@@ -8,9 +8,10 @@ import { path } from '../../internal/utils/path';
 
 export class Proxy extends APIResource {
   /**
-   * Routes the device's traffic through a SOCKS5 proxy supplied in the request body,
-   * replacing any existing connection. A smartIp option can be used to select an IP
-   * automatically; the legacy flat host/port/user/password fields remain supported.
+   * Routes the device's traffic through an inline socks5 proxy, a saved BYO proxy
+   * (byo.id), or Mobilerun Connect (connect.id or connect.country), replacing any
+   * existing connection. smartIp aligns device settings with the proxy exit IP. The
+   * legacy flat host/port/user/password fields remain supported.
    */
   connect(deviceID: string, params: ProxyConnectParams, options?: RequestOptions): APIPromise<void> {
     const { 'X-Device-Display-ID': xDeviceDisplayID, ...body } = params;
@@ -55,7 +56,7 @@ export class Proxy extends APIResource {
 
   /**
    * Returns the device's current proxy connection state, including whether a proxy
-   * is connected and its protocol and name.
+   * is connected and its protocol, name, saved proxy id and source.
    */
   status(
     deviceID: string,
@@ -78,6 +79,12 @@ export class Proxy extends APIResource {
 }
 
 export interface ProxyStatusResponse {
+  /**
+   * Id of the attached proxy when it was attached by id (Mobilerun Connect or BYO);
+   * null for an inline socks5 proxy.
+   */
+  id: string | null;
+
   connected: boolean;
 
   /**
@@ -91,12 +98,22 @@ export interface ProxyStatusResponse {
   protocol: string | null;
 
   /**
+   * How the attached proxy was supplied.
+   */
+  source: 'connect' | 'byo' | 'socks5' | null;
+
+  /**
    * A URL to the JSON Schema for this object.
    */
   $schema?: string;
 }
 
 export interface ProxyConnectParams {
+  /**
+   * Body param: BYO proxy saved in your account — pass its id.
+   */
+  byo?: ProxyConnectParams.Byo;
+
   /**
    * Body param: Mobilerun Connect proxy — pass exactly one of id (use an existing
    * proxy's credentials) or country (provision or reuse a rotating residential proxy
@@ -146,6 +163,17 @@ export interface ProxyConnectParams {
 }
 
 export namespace ProxyConnectParams {
+  /**
+   * BYO proxy saved in your account — pass its id.
+   */
+  export interface Byo {
+    /**
+     * Id of a BYO proxy saved in your account (GET /proxies); its credentials are
+     * fetched server-side.
+     */
+    id: string;
+  }
+
   /**
    * Mobilerun Connect proxy — pass exactly one of id (use an existing proxy's
    * credentials) or country (provision or reuse a rotating residential proxy for the

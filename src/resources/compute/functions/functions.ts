@@ -81,6 +81,13 @@ export class Functions extends APIResource {
   }
 
   /**
+   * List the runtimes a function version can run on
+   */
+  runtimes(options?: RequestOptions): APIPromise<FunctionRuntimesResponse> {
+    return this._client.get('/compute/functions/runtimes', options);
+  }
+
+  /**
    * Read verified function source
    */
   source(
@@ -105,15 +112,30 @@ export interface FunctionSource {
 export interface ServerlessFunction {
   id: string;
 
+  agentReleasable: boolean;
+
   createdAt: string;
 
   description: string | null;
+
+  /**
+   * The version that `version: 'latest'` runs now; null when no version can run.
+   */
+  effectiveVersion: number | null;
 
   latestReadyVersion: number | null;
 
   latestVersion: ServerlessFunction.LatestVersion | null;
 
+  managedBy: 'owner' | 'agent';
+
   name: string;
+
+  releasedVersion: number | null;
+
+  releaseMode: 'automatic' | 'manual';
+
+  releaseRevision: number;
 
   updatedAt: string;
 
@@ -124,7 +146,19 @@ export namespace ServerlessFunction {
   export interface LatestVersion {
     apiKey: LatestVersion.Permissions | LatestVersion.Full;
 
+    /**
+     * SHA-256 of the RFC 8785 contract (apiKey, datasetKey, inputSchema, manifest,
+     * outputKind, outputSchema, requires); null until the version is ready.
+     */
+    contractSha256: string | null;
+
     createdAt: string;
+
+    /**
+     * The stored source of this version, as files-api describes it; null when there is
+     * none.
+     */
+    file: LatestVersion.File | null;
 
     functionId: string;
 
@@ -134,14 +168,32 @@ export namespace ServerlessFunction {
 
     manifest: LatestVersion.Manifest;
 
+    /**
+     * SHA-256 of the manifest in A1 v2 canonical bytes (code-point key order, ASCII).
+     */
+    manifestSha256: string;
+
     outputKind: string | null;
 
     outputSchema: { [key: string]: unknown } | null;
 
+    /**
+     * What the function declares it needs; null for a version inspected by an older
+     * runtime.
+     */
+    requires: LatestVersion.Requires | null;
+
+    /**
+     * The runtime this version is pinned to; null for a version created before
+     * pinning.
+     */
     runtimeVersion: string | null;
 
     sha256: string;
 
+    /**
+     * @deprecated Deprecated: use file.sizeBytes.
+     */
     sizeBytes: number;
 
     status: 'pending_inspection' | 'ready' | 'rejected';
@@ -156,6 +208,60 @@ export namespace ServerlessFunction {
 
     export interface Full {
       full: true;
+    }
+
+    /**
+     * The stored source of this version, as files-api describes it; null when there is
+     * none.
+     */
+    export interface File {
+      id: string;
+
+      attachedTo: File.AttachedTo | null;
+
+      billed: boolean;
+
+      createdAt: string;
+
+      createdBy: string | null;
+
+      /**
+       * Whether the owner may delete this File through DELETE /files/{id}
+       */
+      deletable: boolean;
+
+      deletedAt: string | null;
+
+      deleteReason: 'expired' | 'user' | 'resource' | 'abandoned' | null;
+
+      expiresAt: string | null;
+
+      filename: string;
+
+      md5: string | null;
+
+      mimeType: string;
+
+      /**
+       * Purpose name, see the purposes list.
+       */
+      purpose: string;
+
+      sizeBytes: number;
+
+      source: 'user' | 'agent' | 'workflow' | 'system';
+
+      status: 'pending' | 'ready' | 'deleting' | 'deleted';
+
+      url: string;
+    }
+
+    export namespace File {
+      export interface AttachedTo {
+        id: string;
+
+        type: string;
+      }
     }
 
     export interface InspectError {
@@ -201,6 +307,48 @@ export namespace ServerlessFunction {
         packageName: string;
       }
     }
+
+    /**
+     * What the function declares it needs; null for a version inspected by an older
+     * runtime.
+     */
+    export interface Requires {
+      /**
+       * Package names of the vault credentials the function reads, sorted and unique.
+       */
+      credentials: Array<string>;
+
+      /**
+       * The function needs a device; a run without one is refused.
+       */
+      device: boolean;
+
+      /**
+       * The function uses a mailbox.
+       */
+      mailbox: boolean;
+
+      /**
+       * The function uses a proxy.
+       */
+      proxy: boolean;
+
+      /**
+       * The function starts tasks.
+       */
+      tasks: boolean;
+
+      /**
+       * The function calls the platform AI; usage is billed to the run organization.
+       */
+      ai?: boolean;
+
+      /**
+       * Label of the mailbox the function binds with binding(label=...); absent when it
+       * takes the owner's only mailbox or uses none.
+       */
+      mailboxLabel?: string;
+    }
   }
 }
 
@@ -228,6 +376,56 @@ export namespace FunctionListResponse {
   }
 }
 
+export interface FunctionRuntimesResponse {
+  data: FunctionRuntimesResponse.Data;
+}
+
+export namespace FunctionRuntimesResponse {
+  export interface Data {
+    items: Array<Data.Item>;
+  }
+
+  export namespace Data {
+    export interface Item {
+      /**
+       * Value of `runtimeVersion` when creating a function, version or validation.
+       */
+      id: string;
+
+      /**
+       * Whether new versions get this runtime when `runtimeVersion` is omitted.
+       */
+      default: boolean;
+
+      /**
+       * Versions of the Mobilerun packages installed in the runtime.
+       */
+      packages: Item.Packages;
+
+      python: string;
+
+      /**
+       * A deprecated runtime keeps running its versions but cannot be chosen for a new
+       * one.
+       */
+      status: 'supported' | 'deprecated';
+    }
+
+    export namespace Item {
+      /**
+       * Versions of the Mobilerun packages installed in the runtime.
+       */
+      export interface Packages {
+        'mobilerun-core': string;
+
+        'mobilerun-functions': string;
+
+        'mobilerun-sdk': string;
+      }
+    }
+  }
+}
+
 export interface FunctionSourceResponse {
   data: FunctionSource;
 }
@@ -242,6 +440,12 @@ export interface FunctionCreateParams {
   description?: string;
 
   manifest?: FunctionCreateParams.Manifest;
+
+  /**
+   * Runtime to pin the new version to; see GET /compute/functions/runtimes. Omit it
+   * to use the default runtime.
+   */
+  runtimeVersion?: string;
 }
 
 export namespace FunctionCreateParams {
@@ -303,6 +507,7 @@ export declare namespace Functions {
     type FunctionRetrieveResponse as FunctionRetrieveResponse,
     type FunctionUpdateResponse as FunctionUpdateResponse,
     type FunctionListResponse as FunctionListResponse,
+    type FunctionRuntimesResponse as FunctionRuntimesResponse,
     type FunctionSourceResponse as FunctionSourceResponse,
     type FunctionCreateParams as FunctionCreateParams,
     type FunctionUpdateParams as FunctionUpdateParams,
