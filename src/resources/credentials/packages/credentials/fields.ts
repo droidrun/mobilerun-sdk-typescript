@@ -89,6 +89,8 @@ export interface FieldCreateResponse {
 
 export namespace FieldCreateResponse {
   export interface Data {
+    id: string;
+
     createdBy: string | null;
 
     credentialName: string;
@@ -99,6 +101,9 @@ export namespace FieldCreateResponse {
 
     packageName: string;
 
+    /**
+     * @deprecated Opaque legacy pair reference; not a physical storage address.
+     */
     secretPath: string;
 
     /**
@@ -206,6 +211,8 @@ export interface FieldUpdateResponse {
 
 export namespace FieldUpdateResponse {
   export interface Data {
+    id: string;
+
     createdBy: string | null;
 
     credentialName: string;
@@ -216,6 +223,9 @@ export namespace FieldUpdateResponse {
 
     packageName: string;
 
+    /**
+     * @deprecated Opaque legacy pair reference; not a physical storage address.
+     */
     secretPath: string;
 
     /**
@@ -314,15 +324,17 @@ export namespace FieldUpdateResponse {
 }
 
 export interface FieldDeleteResponse {
-  data: FieldDeleteResponse.Data;
-
   message: string;
 
   success: true;
+
+  data?: FieldDeleteResponse.Data;
 }
 
 export namespace FieldDeleteResponse {
   export interface Data {
+    id: string;
+
     createdBy: string | null;
 
     credentialName: string;
@@ -333,6 +345,9 @@ export namespace FieldDeleteResponse {
 
     packageName: string;
 
+    /**
+     * @deprecated Opaque legacy pair reference; not a physical storage address.
+     */
     secretPath: string;
 
     /**

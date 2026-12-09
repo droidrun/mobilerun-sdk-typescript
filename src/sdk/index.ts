@@ -22,6 +22,7 @@ import * as ClipboardAPI from '../resources/devices/clipboard';
 import * as DeepLinkAPI from '../resources/devices/deep-link';
 import * as DevicesAPI from '../resources/devices/devices';
 import * as DevicesFilesAPI from '../resources/devices/files';
+import * as IdleTimeoutAPI from '../resources/devices/idle-timeout';
 import * as KeyboardAPI from '../resources/devices/keyboard';
 import * as KioskAPI from '../resources/devices/kiosk';
 import * as LanguageAPI from '../resources/devices/language';
@@ -34,7 +35,6 @@ import * as ProxyAPI from '../resources/devices/proxy';
 import * as RecordingsAPI from '../resources/devices/recordings';
 import * as ScreenshotsAPI from '../resources/devices/screenshots';
 import * as StateAPI from '../resources/devices/state';
-import * as TasksAPI from '../resources/devices/tasks';
 import * as TimezoneAPI from '../resources/devices/timezone';
 import * as TrafficSessionsAPI from '../resources/devices/traffic-sessions';
 import * as ConnectionsAPI from '../resources/mailboxes/connections';
@@ -44,9 +44,18 @@ import * as MessagesConversationsAPI from '../resources/messages/conversations';
 import * as ResourcesMessagesAPI from '../resources/messages/messages';
 import * as NumbersMessagesAPI from '../resources/numbers/messages';
 import * as NumbersAPI from '../resources/numbers/numbers';
+import * as RoutinesActionsAPI from '../resources/routines/actions';
+import * as BatchesAPI from '../resources/routines/batches';
+import * as DeliveryAPI from '../resources/routines/delivery';
+import * as DocumentAPI from '../resources/routines/document';
+import * as RepairsAPI from '../resources/routines/repairs';
+import * as ResourcesRoutinesAPI from '../resources/routines/routines';
+import * as RoutinesRunsAPI from '../resources/routines/runs';
+import * as ScheduledRunsAPI from '../resources/routines/scheduled-runs';
+import * as RoutinesStateAPI from '../resources/routines/state';
 import * as ApprovalsAPI from '../resources/tasks/approvals';
 import * as TasksScreenshotsAPI from '../resources/tasks/screenshots';
-import * as ResourcesTasksAPI from '../resources/tasks/tasks';
+import * as TasksAPI from '../resources/tasks/tasks';
 import * as UiStatesAPI from '../resources/tasks/ui-states';
 import * as DeliveriesAPI from '../resources/webhooks/deliveries';
 import * as IntegrationsAPI from '../resources/webhooks/integrations';
@@ -66,14 +75,10 @@ import * as ApnAPI from '../resources/devices/esim/apn';
 import * as EsimAPI from '../resources/devices/esim/esim';
 import * as WorkflowsActionsAPI from '../resources/workflows/actions/actions';
 import * as ServicesAPI from '../resources/workflows/actions/services';
-import * as ExecutionsAPI from '../resources/workflows/executions/executions';
-import * as FlowsActionsAPI from '../resources/workflows/flows/actions';
-import * as FlowsAPI from '../resources/workflows/flows/flows';
-import * as ScheduledRunsAPI from '../resources/workflows/flows/scheduled-runs';
-import * as FlowsStateAPI from '../resources/workflows/flows/state';
 import * as CredentialsAPI from '../resources/credentials/packages/credentials/credentials';
 import * as FieldsAPI from '../resources/credentials/packages/credentials/fields';
 import { APIPromise } from '../core/api-promise';
+import { JSONLDecoder } from '../internal/decoders/jsonl';
 
 import { Mobilerun as Raw, type ClientOptions } from '../client';
 import type { RequestOptions } from '../internal/request-options';
@@ -164,6 +169,7 @@ export class Screenshot extends BinaryResult {
 type Without<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 export class MobilerunSDK {
   readonly api: Raw;
+  readonly ai: Raw['ai'];
   readonly apps: AppManager;
   readonly credentials: Without<Raw['credentials'], 'packages'> & { packages: CredentialPackageManager };
   readonly devices: DeviceManager;
@@ -194,7 +200,9 @@ export class MobilerunSDK {
   readonly webhooks: WebhookManager;
   readonly mailboxes: MailboxManager;
   readonly routineFiles: RoutineFileManager;
-  readonly files: AgentFileManager;
+  readonly routines: RoutineManager;
+  readonly files: FileObjectManager;
+  readonly marketplace: Raw['marketplace'];
   readonly agents: AgentManager;
   readonly assistant: Raw['assistant'];
   readonly messages: NumberMessageManager;
@@ -203,6 +211,24 @@ export class MobilerunSDK {
   constructor(options: ClientOptions = {}) {
     this.api = new Raw(options);
     configureObject(this);
+    this.ai = withResources(
+      this.api.ai,
+      {
+        models: withResources(this.api.ai.models, {}, 'Models') as Raw['ai']['models'],
+        chat: withResources(
+          this.api.ai.chat,
+          {
+            completions: withResources(
+              this.api.ai.chat.completions,
+              {},
+              'Completions',
+            ) as Raw['ai']['chat']['completions'],
+          },
+          'Chat',
+        ) as Raw['ai']['chat'],
+      },
+      'AI',
+    ) as Raw['ai'];
     this.apps = new AppManager(this.api);
     this.credentials = withResources(
       this.api.credentials,
@@ -278,7 +304,24 @@ export class MobilerunSDK {
     this.webhooks = new WebhookManager(this.api);
     this.mailboxes = new MailboxManager(this.api);
     this.routineFiles = new RoutineFileManager(this.api);
-    this.files = new AgentFileManager(this.api);
+    this.routines = new RoutineManager(this.api);
+    this.files = new FileObjectManager(this.api);
+    this.marketplace = withResources(
+      this.api.marketplace,
+      {
+        functions: withResources(
+          this.api.marketplace.functions,
+          {},
+          'Functions',
+        ) as Raw['marketplace']['functions'],
+        installations: withResources(
+          this.api.marketplace.installations,
+          {},
+          'Installations',
+        ) as Raw['marketplace']['installations'],
+      },
+      'Marketplace',
+    ) as Raw['marketplace'];
     this.agents = new AgentManager(this.api);
     this.assistant = withResources(
       this.api.assistant,
@@ -367,14 +410,16 @@ export class AppManager {
    * `Idempotent-Replayed: true`, and never creates a second version. An
    * Idempotency-Key is honoured for 7 days; after that it behaves like a fresh
    * request. A replay whose version was deleted is a 404; a replay whose version
-   * already left the queued state is a 409 `idempotency_key_consumed`; a replay that
-   * cannot get the version lock within 5 s is a 409
+   * already left the queued state is a 409 `idempotency_key_consumed`; a request for
+   * a version code that is already available is a 409 and leaves that version
+   * unchanged; a replay that cannot get the version lock within 5 s is a 409
    * `idempotency_request_in_progress`. Every response produced by a replay,
    * including those 404/409 errors, carries `Idempotent-Replayed: true`. A same-key
    * request still in flight after a 5 s wait is a 409
-   * `idempotency_request_in_progress` (retry after `Retry-After`). If signing fails,
-   * nothing is persisted (with or without a key) and the same request, key included,
-   * can be retried.
+   * `idempotency_request_in_progress` (retry after `Retry-After`). With Files
+   * enabled, every member requires measured sizeBytes (400 if missing). Returns
+   * canonical uploads; legacy mints return r2UploadUrls. Files identities persist
+   * across target failures so the same key can resume the same members.
    *
    * @example
    * ```ts
@@ -429,6 +474,7 @@ export class AppManager {
           'application/vnd.android.package-archive',
           'application/octet-stream',
           'application/zip',
+          'application/x-itunes-ipa',
         ]),
       ),
     );
@@ -610,10 +656,41 @@ export class CredentialManager {
 
 export type DeviceListPage = PagedObjectPage<Device, DevicesAPI.DeviceListResponse>;
 export class DeviceManager {
+  readonly idleTimeout;
+
   readonly numberBindings;
 
   constructor(readonly api: Raw) {
     configureObject(this);
+    this.idleTimeout = {
+      /**
+       * Returns the workspace's idle timeout for pay-as-you-go devices that have no idle
+       * setting of their own: `minutes` is `0` (auto-stop off), 5 to 240, or `null` when
+       * the workspace has none and the platform default applies. `defaultMinutes` is the
+       * platform default (`0` = none). A device's own setting always wins over the
+       * workspace setting.
+       */
+      retrieve: (options?: RequestOptions): APIPromise<IdleTimeoutAPI.IdleTimeoutRetrieveResponse> => {
+        const result = this.api.devices.idleTimeout.retrieve(options);
+        return result;
+      },
+      /**
+       * Sets the idle timeout for all pay-as-you-go devices of the workspace that have
+       * no idle setting of their own, including devices created later. `minutes` between
+       * 5 and 240 sets a custom timeout; `0` turns auto-stop off for them; `null`
+       * removes the workspace setting, so the platform default applies again. Other
+       * values return 422. A device's own setting (PUT /devices/{deviceId}/idle-timeout)
+       * always wins. Devices whose timer is on after the change start counting idleness
+       * afresh, so none is stopped because of time idle before the change.
+       */
+      update: (
+        params: IdleTimeoutAPI.IdleTimeoutUpdateParams,
+        options?: RequestOptions,
+      ): APIPromise<IdleTimeoutAPI.IdleTimeoutUpdateResponse> => {
+        const result = this.api.devices.idleTimeout.update({ ...params }, options);
+        return result;
+      },
+    };
     this.numberBindings = {
       list: (options?: RequestOptions): APIPromise<NumberBindingsAPI.NumberBindingListResponse> => {
         const result = this.api.devices.numberBindings.list(options);
@@ -786,6 +863,24 @@ export class SavedScreenshotManager {
       );
     };
     return new ObjectPager(() => load(params?.['cursor']));
+  }
+
+  /**
+   * Captures a PNG and returns a confirmed File. Idempotency-Key is required. Size
+   * and retention limits are enforced by the files service. Device or recording
+   * deletion does not delete this File. A retry returns the same File. If an
+   * unuploaded capture has changed, use a new key to save the new screen.
+   */
+  save(
+    params?: ScreenshotsAPI.ScreenshotSaveParams,
+    options?: RequestOptions,
+  ): APIPromise<ScreenshotsAPI.ScreenshotSaveResponse> {
+    const result = this.api.devices.screenshots.save(
+      this.deviceID,
+      { ...params },
+      boundOptions(options, [{ name: 'deviceId', location: 'path', value: this.deviceID }]),
+    );
+    return result;
   }
 }
 
@@ -1080,6 +1175,14 @@ export class ComputeFunctionManager {
     };
     return new ObjectPager(() => load(params?.['page'] ?? 1));
   }
+
+  /**
+   * List the runtimes a function version can run on
+   */
+  runtimes(options?: RequestOptions): APIPromise<FunctionsAPI.FunctionRuntimesResponse> {
+    const result = this.api.compute.functions.runtimes(options);
+    return result;
+  }
 }
 
 export type RunListPage = PagedObjectPage<Run, RunsAPI.RunListResponse>;
@@ -1327,7 +1430,7 @@ export class ConnectUserManager {
   }
 }
 
-export type TaskListPage = PagedObjectPage<Task, ResourcesTasksAPI.TaskListResponse>;
+export type TaskListPage = PagedObjectPage<Task, TasksAPI.TaskListResponse>;
 export class TaskManager {
   constructor(readonly api: Raw) {
     configureObject(this);
@@ -1350,12 +1453,13 @@ export class TaskManager {
   }
 
   list(
-    params?: ResourcesTasksAPI.TaskListParams,
+    params?: TasksAPI.TaskListParams,
     options?: RequestOptions,
-  ): ObjectPager<Task, ResourcesTasksAPI.TaskListResponse> {
-    const load = async (page: number): Promise<PagedObjectPage<Task, ResourcesTasksAPI.TaskListResponse>> => {
+  ): ObjectPager<Task, TasksAPI.TaskListResponse> {
+    const load = async (page: number): Promise<PagedObjectPage<Task, TasksAPI.TaskListResponse>> => {
       const pageOptions = pageRequestOptions(options, 'page', page, {
         createdBy: params?.['createdBy'],
+        deviceId: params?.['deviceId'],
         mine: params?.['mine'],
         orderBy: params?.['orderBy'],
         orderByDirection: params?.['orderByDirection'],
@@ -1388,10 +1492,7 @@ export class TaskManager {
    * Create and dispatch a new agent task, returning an SSE stream of task events.
    * Cancels the task if the client disconnects.
    */
-  runStreamed(
-    params: ResourcesTasksAPI.TaskRunStreamedParams,
-    options?: RequestOptions,
-  ): APIPromise<unknown> {
+  runStreamed(params: TasksAPI.TaskRunStreamedParams, options?: RequestOptions): APIPromise<unknown> {
     const result = this.api.tasks.runStreamed({ ...params }, options);
     return result;
   }
@@ -1400,10 +1501,7 @@ export class TaskManager {
    * Task outcome counts per time bucket, success rate, duration percentiles and top
    * failure reasons for a window. Tasks are bucketed by creation time.
    */
-  stats(
-    params: ResourcesTasksAPI.TaskStatsParams,
-    options?: RequestOptions,
-  ): APIPromise<ResourcesTasksAPI.TaskStatsResponse> {
+  stats(params: TasksAPI.TaskStatsParams, options?: RequestOptions): APIPromise<TasksAPI.TaskStatsResponse> {
     const result = this.api.tasks.stats({ ...params }, options);
     return result;
   }
@@ -1413,12 +1511,12 @@ export class TaskManager {
    * details.
    */
   run<Schema extends OutputSchema<unknown>>(
-    params: Omit<ResourcesTasksAPI.TaskRunParams, 'outputSchema'> & { outputSchema: Schema },
+    params: Omit<TasksAPI.TaskRunParams, 'outputSchema'> & { outputSchema: Schema },
     options?: RequestOptions,
   ): APIPromise<Task<OutputSchemaValue<Schema>>>;
-  run(params: ResourcesTasksAPI.TaskRunParams, options?: RequestOptions): APIPromise<Task>;
+  run(params: TasksAPI.TaskRunParams, options?: RequestOptions): APIPromise<Task>;
   run(
-    params: Omit<ResourcesTasksAPI.TaskRunParams, 'outputSchema'> & {
+    params: Omit<TasksAPI.TaskRunParams, 'outputSchema'> & {
       outputSchema?: OutputSchema<unknown> | { [key: string]: unknown } | null;
     },
     options?: RequestOptions,
@@ -1678,7 +1776,6 @@ export class WorkflowActionManager {
   }
 }
 
-export type FlowListPage = PagedObjectPage<Flow, FlowsAPI.FlowListResponse>;
 export class FlowManager {
   constructor(readonly api: Raw) {
     configureObject(this);
@@ -1691,239 +1788,8 @@ export class FlowManager {
   fromId(id: string): Flow {
     return new Flow(this.api, id);
   }
-
-  async get(id: string, options?: RequestOptions): Promise<Flow> {
-    const info = await this.api.workflows.flows.retrieve(
-      id,
-      boundOptions(options, [{ name: 'flowId', location: 'path', value: id }]),
-    );
-    return new Flow(this.api, id, info, false, 'data');
-  }
-
-  /**
-   * Create a flow that binds a trigger (`triggerId`) to an ordered list of actions.
-   * The list may be empty or omitted: a routine without steps is stored disabled and
-   * cannot be enabled, run or verified until it has a step. Enabling it returns 400
-   * with "Add a step before enabling this routine". Optional settings include target
-   * `deviceIds`, a cooldown (`cooldownSeconds`/`cooldownScope`), and webhook
-   * notifications on success or failure.
-   *
-   * Supports an optional `Idempotency-Key` header (1-255 printable ASCII
-   * characters). Replays with the same key and an identical body return the original
-   * 201; a changed body under the same key returns 422 `idempotency_key_reused`.
-   */
-  async create(params: FlowsAPI.FlowCreateParams, options?: RequestOptions): Promise<Flow> {
-    const requestOptions = createRequestOptions(options);
-    const info = await this.api.workflows.flows.create({ ...params }, requestOptions);
-    const object = new Flow(this.api, info['data']['id'], info, true, 'data');
-    return object;
-  }
-
-  list(
-    params?: FlowsAPI.FlowListParams,
-    options?: RequestOptions,
-  ): ObjectPager<Flow, FlowsAPI.FlowListResponse> {
-    const load = async (page: number): Promise<PagedObjectPage<Flow, FlowsAPI.FlowListResponse>> => {
-      const pageOptions = pageRequestOptions(options, 'page', page, {
-        agentId: params?.['agentId'],
-        createdBy: params?.['createdBy'],
-        enabled: params?.['enabled'],
-        mine: params?.['mine'],
-        orderBy: params?.['orderBy'],
-        orderByDirection: params?.['orderByDirection'],
-        page: params?.['page'],
-        pageSize: params?.['pageSize'],
-        search: params?.['search'],
-        status: params?.['status'],
-        triggerId: params?.['triggerId'],
-      });
-      const response = await this.api.workflows.flows.list({ ...params }, pageOptions);
-      return new PagedObjectPage(
-        (response['items'] ?? []).map((info) => new Flow(this.api, info['id'], info, false, '')),
-        response,
-        {
-          next: () =>
-            nextObjectPage(
-              response['pagination']['page'],
-              response['pagination']['hasNext'],
-              response['pagination']['pages'],
-              page,
-            ),
-          load,
-        },
-      );
-    };
-    return new ObjectPager(() => load(params?.['page'] ?? 1));
-  }
-
-  /**
-   * Returns the environment routine limit and remaining capacity for this owner and
-   * agent bucket, counting enabled and disabled non-deleted flows. Omit agentId (or
-   * use unassigned) for the unassigned bucket. This is advisory; create and clone
-   * enforce admission under a bucket lock.
-   */
-  capacity(
-    params?: FlowsAPI.FlowCapacityParams,
-    options?: RequestOptions,
-  ): APIPromise<FlowsAPI.FlowCapacityResponse> {
-    const result = this.api.workflows.flows.capacity({ ...params }, options);
-    return result;
-  }
-
-  /**
-   * Atomically creates the trigger, actions and disabled flow. Body: {document}.
-   * Optional Idempotency-Key fingerprints the canonical document; identical retries
-   * reload the resource, changed documents return idempotency_key_reused. The owner
-   * can enable a routine with at least one step directly through PATCH
-   * /flows/{flowId} using enabled: true or lifecycleStatus: "enabled", without
-   * verification. For the verified path used by agent deploys, call POST
-   * /flows/{flowId}/verify then POST /flows/{flowId}/activate; activation requires a
-   * successful verification of the current graph.
-   */
-  createFromDocument(
-    params?: FlowsAPI.FlowCreateFromDocumentParams,
-    options?: RequestOptions,
-  ): APIPromise<FlowsAPI.FlowCreateFromDocumentResponse> {
-    const result = this.api.workflows.flows.createFromDocument({ ...params }, options);
-    return result;
-  }
-
-  /**
-   * The optional agent_routine profile lists only agent-eligible steps. This is
-   * authoring guidance; backend validation remains authoritative.
-   */
-  documentSchema(
-    params?: FlowsAPI.FlowDocumentSchemaParams,
-    options?: RequestOptions,
-  ): APIPromise<FlowsAPI.FlowDocumentSchemaResponse> {
-    const result = this.api.workflows.flows.documentSchema({ ...params }, options);
-    return result;
-  }
-
-  /**
-   * Get flow template context
-   */
-  templateContext(
-    params?: FlowsAPI.FlowTemplateContextParams,
-    options?: RequestOptions,
-  ): APIPromise<FlowsAPI.FlowTemplateContextResponse> {
-    const result = this.api.workflows.flows.templateContext({ ...params }, options);
-    return result;
-  }
-
-  /**
-   * Validate a flow
-   */
-  validate(
-    params: FlowsAPI.FlowValidateParams.Variant0,
-    options?: RequestOptions,
-  ): APIPromise<FlowsAPI.FlowValidateResponse>;
-  validate(
-    params: FlowsAPI.FlowValidateParams.Variant1,
-    options?: RequestOptions,
-  ): APIPromise<FlowsAPI.FlowValidateResponse>;
-  validate(
-    params: FlowsAPI.FlowValidateParams,
-    options?: RequestOptions,
-  ): APIPromise<FlowsAPI.FlowValidateResponse>;
-  validate(
-    params: FlowsAPI.FlowValidateParams,
-    options?: RequestOptions,
-  ): APIPromise<FlowsAPI.FlowValidateResponse> {
-    const result = this.api.workflows.flows.validate({ ...params }, options);
-    return result;
-  }
-
-  /**
-   * Validates graph, settings and scheduled inputs without writing. Disconnected
-   * delivery destinations produce warnings; create and replace enforce the existing
-   * delivery connection checks.
-   */
-  validateDocument(
-    params?: FlowsAPI.FlowValidateDocumentParams,
-    options?: RequestOptions,
-  ): APIPromise<FlowsAPI.FlowValidateDocumentResponse> {
-    const result = this.api.workflows.flows.validateDocument({ ...params }, options);
-    return result;
-  }
 }
 
-export type ScheduledRunListPage = PagedObjectPage<ScheduledRun, ScheduledRunsAPI.ScheduledRunListResponse>;
-export class ScheduledRunManager {
-  constructor(
-    readonly api: Raw,
-    readonly flowID: string,
-  ) {
-    configureObject(this);
-  }
-
-  toJSON(): ReturnType<typeof objectSnapshot> {
-    return objectSnapshot('ScheduledRunManager');
-  }
-
-  fromId(id: string): ScheduledRun {
-    return new ScheduledRun(this.api, this.flowID, id);
-  }
-
-  /**
-   * Plan Run now for a future time, using the same devices, payload rules and
-   * admission at fire time. A flow can have at most 100 scheduled runs. Supports an
-   * optional Idempotency-Key; a replay returns the current scheduled run with the
-   * original 201 status.
-   */
-  async create(
-    params: ScheduledRunsAPI.ScheduledRunCreateParams,
-    options?: RequestOptions,
-  ): Promise<ScheduledRun> {
-    const requestOptions = createRequestOptions(options);
-    const info = await this.api.workflows.flows.scheduledRuns.create(
-      this.flowID,
-      { ...params },
-      boundOptions(requestOptions, [{ name: 'flowId', location: 'path', value: this.flowID }]),
-    );
-    const object = new ScheduledRun(this.api, this.flowID, info['data']['id'], info, true, 'data');
-    return object;
-  }
-
-  list(
-    params?: ScheduledRunsAPI.ScheduledRunListParams,
-    options?: RequestOptions,
-  ): ObjectPager<ScheduledRun, ScheduledRunsAPI.ScheduledRunListResponse> {
-    const load = async (
-      page: number,
-    ): Promise<PagedObjectPage<ScheduledRun, ScheduledRunsAPI.ScheduledRunListResponse>> => {
-      const pageOptions = pageRequestOptions(options, 'page', page, {
-        page: params?.['page'],
-        pageSize: params?.['pageSize'],
-        status: params?.['status'],
-      });
-      const response = await this.api.workflows.flows.scheduledRuns.list(
-        this.flowID,
-        { ...params },
-        boundOptions(pageOptions, [{ name: 'flowId', location: 'path', value: this.flowID }]),
-      );
-      return new PagedObjectPage(
-        (response['items'] ?? []).map(
-          (info) => new ScheduledRun(this.api, this.flowID, info['id'], info, false, ''),
-        ),
-        response,
-        {
-          next: () =>
-            nextObjectPage(
-              response['pagination']['page'],
-              response['pagination']['hasNext'],
-              response['pagination']['pages'],
-              page,
-            ),
-          load,
-        },
-      );
-    };
-    return new ObjectPager(() => load(params?.['page'] ?? 1));
-  }
-}
-
-export type ExecutionListPage = PagedObjectPage<Execution, ExecutionsAPI.ExecutionListResponse>;
 export class ExecutionManager {
   constructor(readonly api: Raw) {
     configureObject(this);
@@ -1935,72 +1801,6 @@ export class ExecutionManager {
 
   fromId(id: string): Execution {
     return new Execution(this.api, id);
-  }
-
-  async get(
-    id: string,
-    params?: ExecutionsAPI.ExecutionRetrieveParams,
-    options?: RequestOptions,
-  ): Promise<Execution> {
-    const info = await this.api.workflows.executions.retrieve(
-      id,
-      { ...params },
-      boundOptions(options, [{ name: 'executionId', location: 'path', value: id }]),
-    );
-    return new Execution(this.api, id, info, false, 'data');
-  }
-
-  list(
-    params?: ExecutionsAPI.ExecutionListParams,
-    options?: RequestOptions,
-  ): ObjectPager<Execution, ExecutionsAPI.ExecutionListResponse> {
-    const load = async (
-      page: number,
-    ): Promise<PagedObjectPage<Execution, ExecutionsAPI.ExecutionListResponse>> => {
-      const pageOptions = pageRequestOptions(options, 'page', page, {
-        flowId: params?.['flowId'],
-        from: params?.['from'],
-        invocationId: params?.['invocationId'],
-        kind: params?.['kind'],
-        orderBy: params?.['orderBy'],
-        orderByDirection: params?.['orderByDirection'],
-        page: params?.['page'],
-        pageSize: params?.['pageSize'],
-        search: params?.['search'],
-        status: params?.['status'],
-        to: params?.['to'],
-        triggerId: params?.['triggerId'],
-      });
-      const response = await this.api.workflows.executions.list({ ...params }, pageOptions);
-      return new PagedObjectPage(
-        (response['items'] ?? []).map((info) => new Execution(this.api, info['id'], info, false, '')),
-        response,
-        {
-          next: () =>
-            nextObjectPage(
-              response['pagination']['page'],
-              response['pagination']['hasNext'],
-              response['pagination']['pages'],
-              page,
-            ),
-          load,
-        },
-      );
-    };
-    return new ObjectPager(() => load(params?.['page'] ?? 1));
-  }
-
-  /**
-   * Return aggregate execution metrics — total count, counts by status, average
-   * duration, and the last execution time. Can be scoped by `flowId`, `triggerId`,
-   * and a `from`/`to` time range.
-   */
-  getMetrics(
-    params?: ExecutionsAPI.ExecutionGetMetricsParams,
-    options?: RequestOptions,
-  ): APIPromise<ExecutionsAPI.ExecutionGetMetricsResponse> {
-    const result = this.api.workflows.executions.getMetrics({ ...params }, options);
-    return result;
   }
 }
 
@@ -2471,125 +2271,497 @@ export class RoutineFileManager {
   }
 }
 
-export type AgentFileListPage = ObjectPage<AgentFile, FilesAPI.FileListResponse>;
-export class AgentFileManager {
+export type RoutineListPage = PagedObjectPage<Routine, ResourcesRoutinesAPI.RoutineListResponse>;
+export class RoutineManager {
+  readonly runs;
+
+  readonly document;
+
+  constructor(readonly api: Raw) {
+    configureObject(this);
+    this.runs = new RoutineRunManager(this.api);
+    this.document = {
+      /**
+       * Atomically creates the trigger, actions and disabled flow. Body: {document}.
+       * Optional Idempotency-Key fingerprints the canonical document; identical retries
+       * reload the resource, changed documents return idempotency_key_reused. The owner
+       * can enable a routine with at least one step directly through PATCH
+       * /flows/{flowId} using enabled: true or lifecycleStatus: "enabled", without
+       * verification. For the verified path used by agent deploys, call POST
+       * /flows/{flowId}/verify then POST /flows/{flowId}/activate; activation requires a
+       * successful verification of the current graph.
+       */
+      create: (
+        params?: DocumentAPI.DocumentCreateParams,
+        options?: RequestOptions,
+      ): APIPromise<DocumentAPI.DocumentCreateResponse> => {
+        const result = this.api.routines.document.create({ ...params }, options);
+        return result;
+      },
+      /**
+       * The optional agent_routine profile lists only agent-eligible steps. This is
+       * authoring guidance; backend validation remains authoritative.
+       */
+      schema: (
+        params?: DocumentAPI.DocumentSchemaParams,
+        options?: RequestOptions,
+      ): APIPromise<DocumentAPI.DocumentSchemaResponse> => {
+        const result = this.api.routines.document.schema({ ...params }, options);
+        return result;
+      },
+      /**
+       * Validates graph, settings and scheduled inputs without writing. Disconnected
+       * delivery destinations produce warnings; create and replace enforce the existing
+       * delivery connection checks.
+       */
+      validate: (
+        params?: DocumentAPI.DocumentValidateParams,
+        options?: RequestOptions,
+      ): APIPromise<DocumentAPI.DocumentValidateResponse> => {
+        const result = this.api.routines.document.validate({ ...params }, options);
+        return result;
+      },
+    };
+  }
+
+  toJSON(): ReturnType<typeof objectSnapshot> {
+    return objectSnapshot('RoutineManager');
+  }
+
+  fromId(id: string): Routine {
+    return new Routine(this.api, id);
+  }
+
+  async get(id: string, options?: RequestOptions): Promise<Routine> {
+    const info = await this.api.routines.retrieve(
+      id,
+      boundOptions(options, [{ name: 'flowId', location: 'path', value: id }]),
+    );
+    return new Routine(this.api, id, info, false, 'data');
+  }
+
+  /**
+   * Create a flow that binds a trigger to an ordered list of actions. Send either
+   * `triggerId` (an existing trigger) or `trigger` (a new trigger created with the
+   * flow in one transaction; if the create fails no trigger is left behind). The
+   * list may be empty or omitted: a routine without steps is stored disabled and
+   * cannot be enabled, run or verified until it has a step. Enabling it returns 400
+   * with "Add a step before enabling this routine". Optional settings include target
+   * `deviceIds`, a cooldown (`cooldownSeconds`/`cooldownScope`), and webhook
+   * notifications on success or failure.
+   *
+   * Supports an optional `Idempotency-Key` header (1-255 printable ASCII
+   * characters). Replays with the same key and an identical body return the original
+   * 201; a changed body under the same key returns 422 `idempotency_key_reused`.
+   */
+  async create(params: ResourcesRoutinesAPI.RoutineCreateParams, options?: RequestOptions): Promise<Routine> {
+    const requestOptions = createRequestOptions(options);
+    const info = await this.api.routines.create({ ...params }, requestOptions);
+    const object = new Routine(this.api, info['data']['id'], info, true, 'data');
+    return object;
+  }
+
+  list(
+    params?: ResourcesRoutinesAPI.RoutineListParams,
+    options?: RequestOptions,
+  ): ObjectPager<Routine, ResourcesRoutinesAPI.RoutineListResponse> {
+    const load = async (
+      page: number,
+    ): Promise<PagedObjectPage<Routine, ResourcesRoutinesAPI.RoutineListResponse>> => {
+      const pageOptions = pageRequestOptions(options, 'page', page, {
+        agentId: params?.['agentId'],
+        createdBy: params?.['createdBy'],
+        enabled: params?.['enabled'],
+        mine: params?.['mine'],
+        orderBy: params?.['orderBy'],
+        orderByDirection: params?.['orderByDirection'],
+        page: params?.['page'],
+        pageSize: params?.['pageSize'],
+        search: params?.['search'],
+        status: params?.['status'],
+        triggerId: params?.['triggerId'],
+      });
+      const response = await this.api.routines.list({ ...params }, pageOptions);
+      return new PagedObjectPage(
+        (response['items'] ?? []).map((info) => new Routine(this.api, info['id'], info, false, '')),
+        response,
+        {
+          next: () =>
+            nextObjectPage(
+              response['pagination']['page'],
+              response['pagination']['hasNext'],
+              response['pagination']['pages'],
+              page,
+            ),
+          load,
+        },
+      );
+    };
+    return new ObjectPager(() => load(params?.['page'] ?? 1));
+  }
+
+  /**
+   * Returns the environment routine limit and remaining capacity for this owner and
+   * agent bucket, counting enabled and disabled non-deleted flows. Omit agentId (or
+   * use unassigned) for the unassigned bucket. This is advisory; create and clone
+   * enforce admission under a bucket lock.
+   */
+  capacity(
+    params?: ResourcesRoutinesAPI.RoutineCapacityParams,
+    options?: RequestOptions,
+  ): APIPromise<ResourcesRoutinesAPI.RoutineCapacityResponse> {
+    const result = this.api.routines.capacity({ ...params }, options);
+    return result;
+  }
+
+  /**
+   * Get routine template context
+   */
+  templateContext(
+    params?: ResourcesRoutinesAPI.RoutineTemplateContextParams,
+    options?: RequestOptions,
+  ): APIPromise<ResourcesRoutinesAPI.RoutineTemplateContextResponse> {
+    const result = this.api.routines.templateContext({ ...params }, options);
+    return result;
+  }
+
+  /**
+   * Validate a routine
+   */
+  validate(
+    params: ResourcesRoutinesAPI.RoutineValidateParams.Variant0,
+    options?: RequestOptions,
+  ): APIPromise<ResourcesRoutinesAPI.RoutineValidateResponse>;
+  validate(
+    params: ResourcesRoutinesAPI.RoutineValidateParams.Variant1,
+    options?: RequestOptions,
+  ): APIPromise<ResourcesRoutinesAPI.RoutineValidateResponse>;
+  validate(
+    params: ResourcesRoutinesAPI.RoutineValidateParams,
+    options?: RequestOptions,
+  ): APIPromise<ResourcesRoutinesAPI.RoutineValidateResponse>;
+  validate(
+    params: ResourcesRoutinesAPI.RoutineValidateParams,
+    options?: RequestOptions,
+  ): APIPromise<ResourcesRoutinesAPI.RoutineValidateResponse> {
+    const result = this.api.routines.validate({ ...params }, options);
+    return result;
+  }
+}
+
+export type RoutineRunListPage = PagedObjectPage<RoutineRun, RoutinesRunsAPI.RunListResponse>;
+export class RoutineRunManager {
   constructor(readonly api: Raw) {
     configureObject(this);
   }
 
   toJSON(): ReturnType<typeof objectSnapshot> {
-    return objectSnapshot('AgentFileManager');
+    return objectSnapshot('RoutineRunManager');
   }
 
-  fromId(id: string): AgentFile {
-    return new AgentFile(this.api, id);
+  fromId(id: string): RoutineRun {
+    return new RoutineRun(this.api, id);
+  }
+
+  async get(
+    id: string,
+    params?: RoutinesRunsAPI.RunRetrieveParams,
+    options?: RequestOptions,
+  ): Promise<RoutineRun> {
+    const info = await this.api.routines.runs.retrieve(
+      id,
+      { ...params },
+      boundOptions(options, [{ name: 'executionId', location: 'path', value: id }]),
+    );
+    return new RoutineRun(this.api, id, info, false, 'data');
+  }
+
+  list(
+    params?: RoutinesRunsAPI.RunListParams,
+    options?: RequestOptions,
+  ): ObjectPager<RoutineRun, RoutinesRunsAPI.RunListResponse> {
+    const load = async (
+      page: number,
+    ): Promise<PagedObjectPage<RoutineRun, RoutinesRunsAPI.RunListResponse>> => {
+      const pageOptions = pageRequestOptions(options, 'page', page, {
+        agentId: params?.['agentId'],
+        batchId: params?.['batchId'],
+        flowId: params?.['flowId'],
+        from: params?.['from'],
+        invocationId: params?.['invocationId'],
+        kind: params?.['kind'],
+        orderBy: params?.['orderBy'],
+        orderByDirection: params?.['orderByDirection'],
+        page: params?.['page'],
+        pageSize: params?.['pageSize'],
+        perFlow: params?.['perFlow'],
+        search: params?.['search'],
+        status: params?.['status'],
+        to: params?.['to'],
+        triggerId: params?.['triggerId'],
+      });
+      const response = await this.api.routines.runs.list({ ...params }, pageOptions);
+      return new PagedObjectPage(
+        (response['items'] ?? []).map((info) => new RoutineRun(this.api, info['id'], info, false, '')),
+        response,
+        {
+          next: () =>
+            nextObjectPage(
+              response['pagination']['page'],
+              response['pagination']['hasNext'],
+              response['pagination']['pages'],
+              page,
+            ),
+          load,
+        },
+      );
+    };
+    return new ObjectPager(() => load(params?.['page'] ?? 1));
+  }
+
+  /**
+   * Return aggregate execution metrics — total count, counts by status, average
+   * duration, and the last execution time. Can be scoped by `flowId` (one or more
+   * flows), `agentId`, `triggerId`, and a `from`/`to` time range.
+   */
+  metrics(
+    params?: RoutinesRunsAPI.RunMetricsParams,
+    options?: RequestOptions,
+  ): APIPromise<RoutinesRunsAPI.RunMetricsResponse> {
+    const result = this.api.routines.runs.metrics({ ...params }, options);
+    return result;
+  }
+}
+
+export type RoutineBatchListPage = PagedObjectPage<RoutineBatch, BatchesAPI.BatchListResponse>;
+export class RoutineBatchManager {
+  constructor(
+    readonly api: Raw,
+    readonly flowID: string,
+  ) {
+    configureObject(this);
+  }
+
+  toJSON(): ReturnType<typeof objectSnapshot> {
+    return objectSnapshot('RoutineBatchManager');
+  }
+
+  fromId(id: string): RoutineBatch {
+    return new RoutineBatch(this.api, this.flowID, id);
+  }
+
+  async get(id: string, options?: RequestOptions): Promise<RoutineBatch> {
+    const info = await this.api.routines.batches.retrieve(
+      id,
+      { flowId: this.flowID },
+      boundOptions(options, [
+        { name: 'batchId', location: 'path', value: id },
+        { name: 'flowId', location: 'path', value: this.flowID },
+      ]),
+    );
+    return new RoutineBatch(this.api, this.flowID, id, info, false, 'data');
+  }
+
+  /**
+   * Creates a batch: a queue of 1 to 1000 items, each run as one flow execution with
+   * its own payload on a phone of the pool, at most `parallelism` at a time. A
+   * failed item is retried up to `backoffLimitPerItem` times; `maxFailedItems` and
+   * `activeDeadlineSeconds` stop the whole batch. Item payloads are validated like
+   * the payload of Run now. Supports an optional Idempotency-Key; a replay returns
+   * the current batch with the original 201 status.
+   */
+  async create(params: BatchesAPI.BatchCreateParams, options?: RequestOptions): Promise<RoutineBatch> {
+    const requestOptions = createRequestOptions(options);
+    const info = await this.api.routines.batches.create(
+      this.flowID,
+      { ...params },
+      boundOptions(requestOptions, [{ name: 'flowId', location: 'path', value: this.flowID }]),
+    );
+    const object = new RoutineBatch(this.api, this.flowID, info['data']['id'], info, true, 'data');
+    return object;
+  }
+
+  list(
+    params?: BatchesAPI.BatchListParams,
+    options?: RequestOptions,
+  ): ObjectPager<RoutineBatch, BatchesAPI.BatchListResponse> {
+    const load = async (
+      page: number,
+    ): Promise<PagedObjectPage<RoutineBatch, BatchesAPI.BatchListResponse>> => {
+      const pageOptions = pageRequestOptions(options, 'page', page, {
+        page: params?.['page'],
+        pageSize: params?.['pageSize'],
+        status: params?.['status'],
+      });
+      const response = await this.api.routines.batches.list(
+        this.flowID,
+        { ...params },
+        boundOptions(pageOptions, [{ name: 'flowId', location: 'path', value: this.flowID }]),
+      );
+      return new PagedObjectPage(
+        (response['items'] ?? []).map(
+          (info) => new RoutineBatch(this.api, this.flowID, info['id'], info, false, ''),
+        ),
+        response,
+        {
+          next: () =>
+            nextObjectPage(
+              response['pagination']['page'],
+              response['pagination']['hasNext'],
+              response['pagination']['pages'],
+              page,
+            ),
+          load,
+        },
+      );
+    };
+    return new ObjectPager(() => load(params?.['page'] ?? 1));
+  }
+}
+
+export type FileObjectListPage = PagedObjectPage<FileObject, FilesAPI.FileListResponse>;
+export class FileObjectManager {
+  constructor(readonly api: Raw) {
+    configureObject(this);
+  }
+
+  toJSON(): ReturnType<typeof objectSnapshot> {
+    return objectSnapshot('FileObjectManager');
+  }
+
+  fromId(id: string): FileObject {
+    return new FileObject(this.api, id);
+  }
+
+  async get(id: string, options?: RequestOptions): Promise<FileObject> {
+    const info = await this.api.files.retrieve(
+      id,
+      boundOptions(options, [{ name: 'id', location: 'path', value: id }]),
+    );
+    return new FileObject(this.api, id, info, false, 'data');
   }
 
   list(
     params?: FilesAPI.FileListParams,
     options?: RequestOptions,
-  ): ObjectPager<AgentFile, FilesAPI.FileListResponse> {
-    return new ObjectPager(async () => {
-      const response = await this.api.files.list({ ...params }, options);
+  ): ObjectPager<FileObject, FilesAPI.FileListResponse> {
+    const load = async (
+      page: number | string | undefined,
+      visited: ReadonlySet<string> = new Set(),
+    ): Promise<PagedObjectPage<FileObject, FilesAPI.FileListResponse>> => {
+      const seen = new Set(visited);
+      if (typeof page === 'string') seen.add(page);
+      const pageOptions = pageRequestOptions(options, 'cursor', page, {
+        attachedId: params?.['attachedId'],
+        attachedType: params?.['attachedType'],
+        billable: params?.['billable'],
+        cursor: params?.['cursor'],
+        limit: params?.['limit'],
+        purpose: params?.['purpose'],
+        status: params?.['status'],
+      });
+      const response = await this.api.files.list({ ...params }, pageOptions);
       return new PagedObjectPage(
-        (response['files'] ?? []).map((info) => new AgentFile(this.api, info['fileId'], info, false, '')),
+        (response['data']['items'] ?? []).map(
+          (info) => new FileObject(this.api, info['id'], info, false, ''),
+        ),
         response,
+        {
+          next: () => nextObjectCursor(response['data']['nextCursor'], page, seen),
+          load: (next) => load(next, seen),
+        },
       );
-    });
+    };
+    return new ObjectPager(() => load(params?.['cursor']));
   }
 
   /**
-   * Mint a presigned PUT URL and a fileId for uploading a user file.
+   * Get file usage
    */
-  uploadURL(
-    params: FilesAPI.FileUploadURLParams,
-    options?: RequestOptions,
-  ): APIPromise<FilesAPI.FileUploadURLResponse> {
-    const result = this.api.files.uploadURL({ ...params }, options);
+  usage(options?: RequestOptions): APIPromise<FilesAPI.FileUsageResponse> {
+    const result = this.api.files.usage(options);
     return result;
-  }
-
-  /** Upload bytes to presigned storage, confirm, and return the object. Uploading uses storage quota. */
-  async upload(
-    params: Omit<FilesAPI.FileUploadURLParams, 'filename' | 'mimeType' | 'sizeBytes'> & {
-      file: UploadFile;
-      filename?: string;
-      mimeType?: string;
-      sizeBytes?: number;
-    },
-    options?: RequestOptions,
-  ): Promise<AgentFile> {
-    const files = await Promise.all([
-      prepareUpload(
-        params.file,
-        { filename: params['filename'], contentType: params['mimeType'], size: params['sizeBytes'] },
-        undefined,
-      ),
-    ]);
-    if (!files.length || new Set(files.map((file) => file.filename)).size !== files.length)
-      throw new TypeError('Upload needs unique, nonempty file names');
-    const { file: _file, ...rest } = params;
-    const requestParams = {
-      ...rest,
-      filename: files[0]!.filename,
-      mimeType: files[0]!.contentType,
-      sizeBytes: files[0]!.size,
-    } as FilesAPI.FileUploadURLParams;
-    const requestOptions = boundOptions(options, [
-      { name: 'filename', location: 'body', value: requestParams['filename'] },
-      { name: 'mimeType', location: 'body', value: requestParams['mimeType'] },
-      { name: 'sizeBytes', location: 'body', value: requestParams['sizeBytes'] },
-    ]);
-    const issued = await this.api.files.uploadURL({ ...requestParams }, requestOptions);
-    let confirmed = false;
-    let confirming = false;
-    try {
-      const scheme = {
-        request: 'upload_url',
-        url_path: 'putUrl',
-        name_param: 'filename',
-        mime_param: 'mimeType',
-        size_param: 'sizeBytes',
-        id_path: 'fileId',
-        confirm: 'confirm',
-        fail: 'cancel_pending',
-        returns: 'AgentFile',
-      };
-      const urls = uploadURLs(issued, files, scheme);
-      const headers = uploadHeaders(issued, files, scheme);
-      for (const [index, file] of files.entries())
-        await putUpload(this.api, file, urls[index]!, options, headers[index]);
-      confirming = true;
-      const info = await this.api.files.confirm(
-        issued['fileId'],
-        boundOptions(options, [{ name: 'fileId', location: 'path', value: issued['fileId'] }]),
-      );
-      confirmed = true;
-      return new AgentFile(this.api, info['fileId'], info, false, '');
-    } catch (error) {
-      const cleanupOptions = { ...options, signal: undefined };
-      if (!confirmed && (!confirming || definiteConfirmFailure(error))) {
-        try {
-          await this.api.files.cancelPending(
-            issued['fileId'],
-            boundOptions(cleanupOptions, [{ name: 'fileId', location: 'path', value: issued['fileId'] }]),
-          );
-        } catch {
-          /* Preserve the original upload error. */
-        }
-      }
-      if (error instanceof APIUserAbortError) throw error;
-      throw new UploadError(error);
-    }
   }
 }
 
 export type AgentListPage = ObjectPage<Agent, AgentsAPI.AgentListResponse>;
 export class AgentManager {
+  readonly files;
+
   readonly requests;
 
   constructor(readonly api: Raw) {
     configureObject(this);
+    this.files = {
+      /**
+       * Partial update of `displayName` and/or `enabled`. Only files with `zone=skills`
+       * are mutable; other zones return 422 `unsupported_zone`.
+       */
+      update: (
+        fileID: string,
+        params?: AgentsFilesAPI.FileUpdateParams,
+        options?: RequestOptions,
+      ): APIPromise<AgentsFilesAPI.FileUpdateResponse> => {
+        const result = this.api.agents.files.update(fileID, { ...params }, options);
+        return result;
+      },
+      /**
+       * Hard-delete a file.
+       */
+      delete: (fileID: string, options?: RequestOptions): APIPromise<AgentsFilesAPI.FileDeleteResponse> => {
+        const result = this.api.agents.files.delete(fileID, options);
+        return result;
+      },
+      /**
+       * Soft-cancels an in-flight upload before confirm, transitioning it to expired and
+       * deleting the underlying object. Only acts on `pending` uploads — refuses to
+       * touch `ready` files, so confirmed files are never removed. Idempotent:
+       * `{ cancelled: false }` if the file exists but is no longer pending.
+       */
+      cancelPending: (
+        fileID: string,
+        options?: RequestOptions,
+      ): APIPromise<AgentsFilesAPI.FileCancelPendingResponse> => {
+        const result = this.api.agents.files.cancelPending(fileID, options);
+        return result;
+      },
+      /**
+       * Confirm a file upload after validating the stored object with a server-side HEAD
+       * request.
+       */
+      confirm: (fileID: string, options?: RequestOptions): APIPromise<AgentsFilesAPI.FileConfirmResponse> => {
+        const result = this.api.agents.files.confirm(fileID, options);
+        return result;
+      },
+      /**
+       * Redirects to a short-lived presigned download URL. Missing, non-ready, and files
+       * owned by another tenant all return the same 404 response.
+       */
+      download: (fileID: string, options?: RequestOptions): APIPromise<void> => {
+        const result = this.api.agents.files.download(fileID, options);
+        return result;
+      },
+      /**
+       * List the user's ready files, optionally filtered by zone.
+       */
+      listAll: (
+        params?: AgentsFilesAPI.FileListAllParams,
+        options?: RequestOptions,
+      ): APIPromise<AgentsFilesAPI.FileListAllResponse> => {
+        const result = this.api.agents.files.listAll({ ...params }, options);
+        return result;
+      },
+      /**
+       * Mint a presigned PUT URL and a fileId for uploading a user file.
+       */
+      uploadURL: (
+        params: AgentsFilesAPI.FileUploadURLParams,
+        options?: RequestOptions,
+      ): APIPromise<AgentsFilesAPI.FileUploadURLResponse> => {
+        const result = this.api.agents.files.uploadURL({ ...params }, options);
+        return result;
+      },
+    };
     this.requests = new AgentRequestManager(this.api);
   }
 
@@ -3220,8 +3392,6 @@ export class Device {
 
   readonly screenshots;
 
-  readonly tasks;
-
   readonly clipboard;
 
   readonly timezone;
@@ -3666,9 +3836,10 @@ export class Device {
     };
     this.proxy = {
       /**
-       * Routes the device's traffic through a SOCKS5 proxy supplied in the request body,
-       * replacing any existing connection. A smartIp option can be used to select an IP
-       * automatically; the legacy flat host/port/user/password fields remain supported.
+       * Routes the device's traffic through an inline socks5 proxy, a saved BYO proxy
+       * (byo.id), or Mobilerun Connect (connect.id or connect.country), replacing any
+       * existing connection. smartIp aligns device settings with the proxy exit IP. The
+       * legacy flat host/port/user/password fields remain supported.
        */
       connect: (params?: ProxyAPI.ProxyConnectParams, options?: RequestOptions): APIPromise<void> => {
         const result = this.api.devices.proxy.connect(
@@ -3692,7 +3863,7 @@ export class Device {
       },
       /**
        * Returns the device's current proxy connection state, including whether a proxy
-       * is connected and its protocol and name.
+       * is connected and its protocol, name, saved proxy id and source.
        */
       status: (
         params?: ProxyAPI.ProxyStatusParams,
@@ -3707,47 +3878,6 @@ export class Device {
       },
     };
     this.screenshots = new SavedScreenshotManager(this.api, this.id);
-    this.tasks = {
-      /**
-       * Returns a paginated list of tasks that have run on the device, along with
-       * pagination metadata.
-       */
-      list: (
-        params?: TasksAPI.TaskListParams,
-        options?: RequestOptions,
-      ): ObjectPager<Task, TasksAPI.TaskListResponse> => {
-        const load = async (page: number): Promise<PagedObjectPage<Task, TasksAPI.TaskListResponse>> => {
-          const pageOptions = pageRequestOptions(options, 'page', page, {
-            orderBy: params?.['orderBy'],
-            orderByDirection: params?.['orderByDirection'],
-            page: params?.['page'],
-            pageSize: params?.['pageSize'],
-          });
-          const response = await this.api.devices.tasks.list(
-            this.id,
-            { ...params },
-            boundOptions(pageOptions, [{ name: 'deviceId', location: 'path', value: this.id }]),
-          );
-          return new PagedObjectPage(
-            (response['items'] ?? []).map(
-              (info) => new Task(this.api, info['taskId'], info, false, undefined, ''),
-            ),
-            response,
-            {
-              next: () =>
-                nextObjectPage(
-                  response['pagination']['page'],
-                  response['pagination']['hasNext'],
-                  response['pagination']['pages'],
-                  page,
-                ),
-              load,
-            },
-          );
-        };
-        return new ObjectPager(() => load(params?.['page'] ?? 1));
-      },
-    };
     this.clipboard = {
       /**
        * Returns the current text content of the device's clipboard. Devices without
@@ -4009,9 +4139,9 @@ export class Device {
   }
 
   /**
-   * Returns a live snapshot of the device's spoofed identity, including model,
-   * display, identifiers, and carrier. Devices without fingerprint support return an
-   * unsupported-feature error.
+   * Returns a live snapshot of the device profile that apps on the device see,
+   * including model, display, identifiers, and carrier. Devices without fingerprint
+   * support return an unsupported-feature error.
    */
   fingerprint(
     params?: DevicesAPI.DeviceFingerprintParams,
@@ -4128,16 +4258,17 @@ export class Device {
    *
    * Sets the device's own idle stop setting and returns the updated device.
    * `minutes` between 5 and 240 sets a custom timeout; `0` turns the idle timer off
-   * for this device; `null` removes the device's own setting, so the platform
-   * default applies again (a pay-as-you-go device that can be stopped stops after
-   * the default; other devices have no timer). Other values return 422. While a
-   * timer is on, the device is stopped automatically (state `stopped`, `stopReason`
-   * `IDLE_TIMEOUT`) once it has had no client activity for longer than that: API
-   * tool calls, open stream/adb/browser/frida/port connections and a held lease all
-   * count as activity, reading device state does not. Setting a custom timeout
-   * requires a device whose capabilities report stop=true, otherwise 409; `0` and
-   * `null` are always allowed. The response's `idleTimeoutMinutes` is the effective
-   * timeout.
+   * for this device; `null` removes the device's own setting, so the workspace
+   * setting (PUT /devices/idle-timeout) applies, and without one the platform
+   * default (a pay-as-you-go device that can be stopped stops after that; other
+   * devices have no timer). The order is device, workspace, platform default. Other
+   * values return 422. While a timer is on, the device is stopped automatically
+   * (state `stopped`, `stopReason` `IDLE_TIMEOUT`) once it has had no client
+   * activity for longer than that: API tool calls, open
+   * stream/adb/browser/frida/port connections and a held lease all count as
+   * activity, reading device state does not. Setting a custom timeout requires a
+   * device whose capabilities report stop=true, otherwise 409; `0` and `null` are
+   * always allowed. The response's `idleTimeoutMinutes` is the effective timeout.
    */
   setIdleTimeout(
     params: DevicesAPI.DeviceUpdateIdleTimeoutParams,
@@ -4160,10 +4291,12 @@ export class Device {
   }
 
   /**
-   * Wakes a parked device: it first checks that the device can run again, then the
-   * same device starts and per-minute billing resumes. On a device that is not
-   * parked, the request does nothing. Unsupported intents return 400
-   * DEVICE_TOOL_UNSUPPORTED.
+   * Wakes a parked (`stopped`) device: it first checks that the device can run
+   * again, then the same device starts and per-minute billing resumes. A device
+   * still stopping (state `stopping`) is refused with 409 DEVICE_PARKING; retry once
+   * it is `stopped`. A device held in maintenance is refused with 409
+   * `DEVICE_IN_MAINTENANCE`; only an operator exits maintenance. Unsupported intents
+   * return 400 DEVICE_TOOL_UNSUPPORTED.
    *
    * Waits until the object is ready again (default), returns the handle; opt out with `waitReady: false` and set the timeout with `readyTimeoutMs`.
    */
@@ -4188,7 +4321,10 @@ export class Device {
    * nothing is billed until it is resumed. Hosted subscription devices refuse a new
    * park with 400 DEVICE_TOOL_UNSUPPORTED. Stop remains available for cleanup when
    * the device already targets stopped. Other devices require stop support;
-   * unsupported intents return 400 DEVICE_TOOL_UNSUPPORTED.
+   * unsupported intents return 400 DEVICE_TOOL_UNSUPPORTED. A customer stop is
+   * refused with 409 DEVICE_PROVISIONING while the device is starting, resuming
+   * (including while waiting for free capacity), or recovering after a reboot, reset
+   * or self-heal; retry once it is `ready`.
    *
    * Runs waitStopped after success (default), returns the handle; opt out with `wait: false` and set the timeout with `waitTimeoutMs`.
    */
@@ -4279,14 +4415,12 @@ export class Device {
    * details.
    */
   run<Schema extends OutputSchema<unknown>>(
-    params: Omit<Omit<ResourcesTasksAPI.TaskRunParams, 'deviceId'>, 'outputSchema'> & {
-      outputSchema: Schema;
-    },
+    params: Omit<Omit<TasksAPI.TaskRunParams, 'deviceId'>, 'outputSchema'> & { outputSchema: Schema },
     options?: RequestOptions,
   ): APIPromise<Task<OutputSchemaValue<Schema>>>;
-  run(params: Omit<ResourcesTasksAPI.TaskRunParams, 'deviceId'>, options?: RequestOptions): APIPromise<Task>;
+  run(params: Omit<TasksAPI.TaskRunParams, 'deviceId'>, options?: RequestOptions): APIPromise<Task>;
   run(
-    params: Omit<Omit<ResourcesTasksAPI.TaskRunParams, 'deviceId'>, 'outputSchema'> & {
+    params: Omit<Omit<TasksAPI.TaskRunParams, 'deviceId'>, 'outputSchema'> & {
       outputSchema?: OutputSchema<unknown> | { [key: string]: unknown } | null;
     },
     options?: RequestOptions,
@@ -4946,7 +5080,7 @@ export class ComputeFunction {
        * Get an exact version
        */
       retrieve: (
-        version: number,
+        version: 'latest' | number,
         options?: RequestOptions,
       ): APIPromise<VersionsAPI.VersionRetrieveResponse> => {
         const result = this.api.compute.functions.versions.retrieve(
@@ -5146,8 +5280,9 @@ export class Run {
   }
 
   /** Reads the last response without making a request. */
-  get status(): 'running' | 'done' | 'failed' | undefined {
-    return objectFieldValue(this.info, this.infoRoot, 'status') as 'running' | 'done' | 'failed' | undefined;
+  get status(): 'running' | 'done' | 'failed' | 'cancelled' | undefined {
+    return objectFieldValue(this.info, this.infoRoot, 'status') as
+      'running' | 'done' | 'failed' | 'cancelled' | undefined;
   }
 
   /** Reads the last response without making a request. */
@@ -5168,7 +5303,8 @@ export class Run {
   }
 
   /**
-   * Get a short-lived download link for the full log of a run
+   * Run completion and log readiness are independent. Returns 404 logs_not_available
+   * until logs are stored, including while logs are pending.
    */
   logs(options?: RequestOptions): APIPromise<RunsAPI.RunLogsResponse> {
     const result = this.api.compute.runs.logs(
@@ -5196,7 +5332,7 @@ export class Run {
         const state = result['data']['status'];
         if ((['done'] as readonly string[]).includes(state)) return { done: true, result };
         if (
-          (['failed'] as readonly string[]).includes(state) ||
+          (['failed', 'cancelled'] as readonly string[]).includes(state) ||
           !(['running'] as readonly string[]).includes(state)
         )
           throw new WaitFailureError(result);
@@ -5635,11 +5771,10 @@ export class ConnectUser {
 }
 
 export type TaskInfo =
-  | ResourcesTasksAPI.TaskRetrieveResponse
-  | ResourcesTasksAPI.TaskGetStatusResponse
-  | ResourcesTasksAPI.TaskRunResponse
-  | NonNullable<NonNullable<TasksAPI.TaskListResponse>['items']>[number]
-  | NonNullable<NonNullable<ResourcesTasksAPI.TaskListResponse>['items']>[number];
+  | TasksAPI.TaskRetrieveResponse
+  | TasksAPI.TaskGetStatusResponse
+  | TasksAPI.TaskRunResponse
+  | NonNullable<NonNullable<TasksAPI.TaskListResponse>['items']>[number];
 
 export class Task<T = never> {
   readonly screenshots;
@@ -5733,7 +5868,7 @@ export class Task<T = never> {
     return objectSnapshot('Task', this.id, this.info === undefined ? undefined : { status: this.status });
   }
 
-  refresh(options?: RequestOptions): APIPromise<ResourcesTasksAPI.TaskRetrieveResponse> {
+  refresh(options?: RequestOptions): APIPromise<TasksAPI.TaskRetrieveResponse> {
     const result = this.api.tasks.retrieve(
       this.id,
       boundOptions(options, [{ name: 'task_id', location: 'path', value: this.id }]),
@@ -5745,7 +5880,7 @@ export class Task<T = never> {
     });
   }
 
-  /** Not available on handles from `device.tasks.list()` until `refresh()`. */
+  /** Reads the last response without making a request. */
   get status():
     | 'prepared'
     | 'queued'
@@ -5782,7 +5917,7 @@ export class Task<T = never> {
   /**
    * Get the status of a task.
    */
-  getStatus(options?: RequestOptions): APIPromise<ResourcesTasksAPI.TaskGetStatusResponse> {
+  getStatus(options?: RequestOptions): APIPromise<TasksAPI.TaskGetStatusResponse> {
     const result = this.api.tasks.getStatus(
       this.id,
       boundOptions(options, [{ name: 'task_id', location: 'path', value: this.id }]),
@@ -5793,7 +5928,7 @@ export class Task<T = never> {
   /**
    * Get the trajectory of a task.
    */
-  getTrajectory(options?: RequestOptions): APIPromise<ResourcesTasksAPI.TaskGetTrajectoryResponse> {
+  getTrajectory(options?: RequestOptions): APIPromise<TasksAPI.TaskGetTrajectoryResponse> {
     const result = this.api.tasks.getTrajectory(
       this.id,
       boundOptions(options, [{ name: 'task_id', location: 'path', value: this.id }]),
@@ -5806,9 +5941,9 @@ export class Task<T = never> {
    * (UserMessageEvent with action=queued).
    */
   sendMessage(
-    params: ResourcesTasksAPI.TaskSendMessageParams,
+    params: TasksAPI.TaskSendMessageParams,
     options?: RequestOptions,
-  ): APIPromise<ResourcesTasksAPI.TaskSendMessageResponse> {
+  ): APIPromise<TasksAPI.TaskSendMessageResponse> {
     const result = this.api.tasks.sendMessage(
       this.id,
       { ...params },
@@ -5821,7 +5956,7 @@ export class Task<T = never> {
    * Cancel a running task. Returns an error if the task is already in a terminal
    * state.
    */
-  stop(options?: RequestOptions): APIPromise<ResourcesTasksAPI.TaskStopResponse> {
+  stop(options?: RequestOptions): APIPromise<TasksAPI.TaskStopResponse> {
     const result = this.api.tasks.stop(
       this.id,
       boundOptions(options, [{ name: 'task_id', location: 'path', value: this.id }]),
@@ -5830,7 +5965,7 @@ export class Task<T = never> {
   }
 
   /** Wait for the declared success condition; failure raises with the last response. */
-  wait(options: WaitOptions = {}): Promise<ResourcesTasksAPI.TaskGetStatusResponse> {
+  wait(options: WaitOptions = {}): Promise<TasksAPI.TaskGetStatusResponse> {
     return waitFor(
       options,
       600000,
@@ -5860,7 +5995,7 @@ export class Task<T = never> {
   async waitOutput(
     this: Task<T> & ([T] extends [never] ? never : unknown),
     options: WaitOptions = {},
-  ): Promise<WaitOutput<T, ResourcesTasksAPI.TaskGetStatusResponse>> {
+  ): Promise<WaitOutput<T, TasksAPI.TaskGetStatusResponse>> {
     if (!this.outputSchema) throw new TypeError('Typed output requires an output schema parser');
     const result = await this.wait(options);
     return parseOutput(this.outputSchema, result['output'], result, this.id, 'Task');
@@ -5952,10 +6087,12 @@ export class Trigger {
    * Invoke a custom trigger directly with an arbitrary JSON payload.
    *
    * Fan-out: a trigger may be referenced by multiple flows (workflows). Firing it
-   * enqueues one execution per enabled, non-deleted flow attached to this trigger,
-   * each receiving the same payload. The `enqueuedCount` in the response reports how
-   * many were enqueued (0 if no flows are attached, or if all matching flows are
-   * gated by a cooldown).
+   * enqueues executions only for enabled, non-deleted, non-blocked flows attached to
+   * this trigger, each receiving the same payload. Blocked routines are excluded
+   * before device fan-out and create no skipped run; the optional `blockedFlowCount`
+   * counts distinct routines excluded at admission, regardless of their device
+   * count. The `enqueuedCount` in the response reports how many were enqueued (0 if
+   * no flows are attached, or if all matching flows are gated by a cooldown).
    *
    * Payload validation:
    *
@@ -6035,24 +6172,8 @@ export class CatalogEntry {
   }
 
   /** Reads the last response without making a request. */
-  get service():
-    | 'tasks_api'
-    | 'devices_api'
-    | 'agents_api'
-    | 'webhooks'
-    | 'integrations_api'
-    | 'triggers_api'
-    | 'sandbox_api'
-    | undefined {
-    return objectFieldValue(this.info, this.infoRoot, 'service') as
-      | 'tasks_api'
-      | 'devices_api'
-      | 'agents_api'
-      | 'webhooks'
-      | 'integrations_api'
-      | 'triggers_api'
-      | 'sandbox_api'
-      | undefined;
+  get service(): string | undefined {
+    return objectFieldValue(this.info, this.infoRoot, 'service') as string | undefined;
   }
 
   async [Symbol.asyncDispose](): Promise<void> {}
@@ -6104,24 +6225,8 @@ export class WorkflowAction {
   }
 
   /** Reads the last response without making a request. */
-  get service():
-    | 'tasks_api'
-    | 'devices_api'
-    | 'agents_api'
-    | 'webhooks'
-    | 'integrations_api'
-    | 'triggers_api'
-    | 'sandbox_api'
-    | undefined {
-    return objectFieldValue(this.info, this.infoRoot, 'service') as
-      | 'tasks_api'
-      | 'devices_api'
-      | 'agents_api'
-      | 'webhooks'
-      | 'integrations_api'
-      | 'triggers_api'
-      | 'sandbox_api'
-      | undefined;
+  get service(): string | undefined {
+    return objectFieldValue(this.info, this.infoRoot, 'service') as string | undefined;
   }
 
   /**
@@ -6154,537 +6259,39 @@ export class WorkflowAction {
   async [Symbol.asyncDispose](): Promise<void> {}
 }
 
-export type FlowInfo =
-  | FlowsAPI.FlowCreateResponse
-  | FlowsAPI.FlowRetrieveResponse
-  | FlowsAPI.FlowCloneResponse
-  | NonNullable<NonNullable<FlowsAPI.FlowListResponse>['items']>[number];
+export type FlowInfo = never;
 
 export class Flow {
-  readonly scheduledRuns;
-
-  readonly actions;
-
-  readonly state;
-
   constructor(
     readonly api: Raw,
     readonly id: string,
     public info: FlowInfo | undefined = undefined,
     private owned = false,
-    private infoRoot = 'data',
-  ) {
-    configureObject(this);
-    this.scheduledRuns = new ScheduledRunManager(this.api, this.id);
-    this.actions = {
-      /**
-       * Return the ordered list of actions attached to a flow, including any nested
-       * child actions. Returns 404 if the flow does not exist.
-       */
-      list: (options?: RequestOptions): APIPromise<FlowsActionsAPI.ActionListResponse> => {
-        const result = this.api.workflows.flows.actions.list(
-          this.id,
-          boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
-        );
-        return result;
-      },
-      /**
-       * Append a single action to a flow at the given `position`, optionally nesting it
-       * under a `parentFlowActionId` or supplying its own `children`. Supports a
-       * `nameOverride`, param `overrides`, and `continueOnError`. Returns 404 if the
-       * flow does not exist.
-       *
-       * Supports an optional `Idempotency-Key` header (1-255 printable ASCII
-       * characters). Replays with the same key and an identical body return the original
-       * 201; a changed body under the same key returns 422 `idempotency_key_reused`.
-       */
-      add: (
-        params: FlowsActionsAPI.ActionAddParams,
-        options?: RequestOptions,
-      ): APIPromise<FlowsActionsAPI.ActionAddResponse> => {
-        const result = this.api.workflows.flows.actions.add(
-          this.id,
-          { ...params },
-          boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
-        );
-        return result;
-      },
-      /**
-       * Remove a single action from a flow by its `flowActionId`. Returns 404 if the
-       * flow or flow action does not exist.
-       */
-      remove: (
-        flowActionID: string,
-        options?: RequestOptions,
-      ): APIPromise<FlowsActionsAPI.ActionRemoveResponse> => {
-        const result = this.api.workflows.flows.actions.remove(
-          flowActionID,
-          { flowId: this.id },
-          boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
-        );
-        return result;
-      },
-      /**
-       * Replace a flow's entire action list with the supplied set (at least one
-       * required). Each action references an `actionId` and a unique `position`, and may
-       * include nested `children`, a `nameOverride`, param `overrides`, and a
-       * `continueOnError` flag. Returns 404 if the flow does not exist.
-       */
-      replace: (
-        params: FlowsActionsAPI.ActionReplaceParams,
-        options?: RequestOptions,
-      ): APIPromise<FlowsActionsAPI.ActionReplaceResponse> => {
-        const result = this.api.workflows.flows.actions.replace(
-          this.id,
-          { ...params },
-          boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
-        );
-        return result;
-      },
-    };
-    this.state = {
-      /**
-       * List the keys a routine has saved with `state.save`, with the metadata of each
-       * key's newest version.
-       */
-      list: (options?: RequestOptions): APIPromise<FlowsStateAPI.StateListResponse> => {
-        const result = this.api.workflows.flows.state.list(
-          this.id,
-          boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
-        );
-        return result;
-      },
-      /**
-       * Delete every version of one state key. The next `state.load` of the key reports
-       * `found: false`. Deleting an unknown key succeeds.
-       */
-      delete: (key: string, options?: RequestOptions): APIPromise<FlowsStateAPI.StateDeleteResponse> => {
-        const result = this.api.workflows.flows.state.delete(
-          key,
-          { flowId: this.id },
-          boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
-        );
-        return result;
-      },
-      /**
-       * Return the retained versions of one state key, newest first, including each
-       * saved value. An unknown key returns an empty list.
-       */
-      listVersions: (
-        key: string,
-        options?: RequestOptions,
-      ): APIPromise<FlowsStateAPI.StateListVersionsResponse> => {
-        const result = this.api.workflows.flows.state.listVersions(
-          key,
-          { flowId: this.id },
-          boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
-        );
-        return result;
-      },
-    };
-  }
-
-  toJSON(): ReturnType<typeof objectSnapshot> {
-    return objectSnapshot('Flow', this.id, this.info === undefined ? undefined : { name: this.name });
-  }
-
-  refresh(options?: RequestOptions): APIPromise<FlowsAPI.FlowRetrieveResponse> {
-    const result = this.api.workflows.flows.retrieve(
-      this.id,
-      boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
-    );
-    return result._thenUnwrap((info) => {
-      this.info = info;
-      this.infoRoot = 'data';
-      return info;
-    });
-  }
-
-  /** Reads the last response without making a request. */
-  get name(): string | undefined {
-    return objectFieldValue(this.info, this.infoRoot, 'name') as string | undefined;
-  }
-
-  /**
-   * Partially update a flow's settings — name, trigger binding, enabled state,
-   * target devices, cooldown, or notifications; all fields are optional. The owner
-   * can enable a routine directly with `enabled: true` or
-   * `lifecycleStatus: "enabled"`, without verification; at least one step is
-   * required. For the verified path used by agent deploys, use POST
-   * /flows/{flowId}/verify then POST /flows/{flowId}/activate instead. Actions are
-   * managed through the flow-actions endpoints, not here. Returns 404 if the flow
-   * does not exist.
-   */
-  update(
-    params?: FlowsAPI.FlowUpdateParams,
-    options?: RequestOptions,
-  ): APIPromise<FlowsAPI.FlowUpdateResponse> {
-    const result = this.api.workflows.flows.update(
-      this.id,
-      { ...params },
-      boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
-    );
-    return result;
-  }
-
-  /**
-   * Terminally archive a flow by its ID. Archived flows cannot be restored and are
-   * hidden from customer reads. Repeating the request is idempotent for the owner.
-   * Files saved by its runs are deleted with it.
-   */
-  delete(options?: RequestOptions): APIPromise<FlowsAPI.FlowDeleteResponse> {
-    const result = this.api.workflows.flows.delete(
-      this.id,
-      boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
-    );
-    return result;
-  }
-
-  /**
-   * The verified activation path used by agent deploys: first run POST
-   * /flows/{flowId}/verify, then activate the disabled flow only when the supplied
-   * verification execution succeeded and the flow graph has not changed since
-   * verification. Repeating activation is idempotent for an already-enabled flow.
-   * Alternatively, the owner can enable a routine with at least one step directly
-   * through PATCH /flows/{flowId} using `enabled: true` or
-   * `lifecycleStatus: "enabled"`, without verification.
-   */
-  activate(
-    params: FlowsAPI.FlowActivateParams,
-    options?: RequestOptions,
-  ): APIPromise<FlowsAPI.FlowActivateResponse> {
-    const result = this.api.workflows.flows.activate(
-      this.id,
-      { ...params },
-      boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
-    );
-    return result;
-  }
-
-  /**
-   * Return the recording/delivery readiness for a flow (recording mode, whether
-   * delivery can include the recording, whether a files.upload action exists, the
-   * first direct OneDrive/Google Drive upload step if any) plus, per destination,
-   * whether the flow owner has an active connection. Returns 404 if the flow does
-   * not exist.
-   */
-  deliveryOptions(options?: RequestOptions): APIPromise<FlowsAPI.FlowDeliveryOptionsResponse> {
-    const result = this.api.workflows.flows.deliveryOptions(
-      this.id,
-      boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
-    );
-    return result;
-  }
-
-  /**
-   * Simulate this flow firing without storing events, enqueuing jobs, or consuming
-   * cooldown/rate-limit slots.
-   *
-   * Works for every trigger activation type:
-   *
-   * - `event`: validates the payload against the event catalog schema and evaluates
-   *   the trigger conditions.
-   * - `custom`: validates the payload against the custom payload schema (conditions
-   *   do not apply).
-   * - `schedule`: validates the stored trigger payload and its step references, and
-   *   reports the next fire time; request payload overrides are ignored.
-   *
-   * The response reports `wouldFire` — whether the flow would actually run right now
-   * — alongside the gates that decide it (enabled, device attached, blocked,
-   * cooldown). `rateLimited` is informational and is not folded into `wouldFire`.
-   */
-  dryRun(
-    params?: FlowsAPI.FlowDryRunParams,
-    options?: RequestOptions,
-  ): APIPromise<FlowsAPI.FlowDryRunResponse> {
-    const result = this.api.workflows.flows.dryRun(
-      this.id,
-      { ...params },
-      boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
-    );
-    return result;
-  }
-
-  /**
-   * List self-healing repair episodes
-   */
-  listRepairs(options?: RequestOptions): APIPromise<FlowsAPI.FlowListRepairsResponse> {
-    const result = this.api.workflows.flows.listRepairs(
-      this.id,
-      boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
-    );
-    return result;
-  }
-
-  /**
-   * Body: {document}. Preserves enabled state. Omitted settings preserves all stored
-   * settings; present settings replaces them, with absent fields defaulted. Agent
-   * routines require a new version deployed through the agent. Omitted description,
-   * devices and trigger options clear their values. Shared triggers return
-   * trigger_shared and agent-managed routines return routine_agent_managed (409);
-   * shared action definitions are never modified. To enable a disabled routine with
-   * at least one step, the owner can PATCH /flows/{flowId} with enabled: true or
-   * lifecycleStatus: "enabled", without verification. For the verified path used by
-   * agent deploys, call POST /flows/{flowId}/verify then POST
-   * /flows/{flowId}/activate; activation requires a successful verification of the
-   * current graph.
-   */
-  replaceDocument(
-    params?: FlowsAPI.FlowReplaceDocumentParams,
-    options?: RequestOptions,
-  ): APIPromise<FlowsAPI.FlowReplaceDocumentResponse> {
-    const result = this.api.workflows.flows.replaceDocument(
-      this.id,
-      { ...params },
-      boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
-    );
-    return result;
-  }
-
-  /**
-   * Returns the canonical routine document, including delivery, recording, health,
-   * cooldown, owner wake and scheduled inputs. Unsupported stored behavior returns
-   * document_unsupported with JSON Pointer paths.
-   */
-  retrieveDocument(options?: RequestOptions): APIPromise<FlowsAPI.FlowRetrieveDocumentResponse> {
-    const result = this.api.workflows.flows.retrieveDocument(
-      this.id,
-      boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
-    );
-    return result;
-  }
-
-  /**
-   * Get a self-healing repair episode
-   */
-  retrieveRepair(
-    episodeID: string,
-    options?: RequestOptions,
-  ): APIPromise<FlowsAPI.FlowRetrieveRepairResponse> {
-    const result = this.api.workflows.flows.retrieveRepair(
-      episodeID,
-      { flowId: this.id },
-      boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
-    );
-    return result;
-  }
-
-  /**
-   * Immediately enqueue one live execution on every device bound to the flow,
-   * regardless of whether its trigger is event-based, custom, or scheduled. A
-   * routine without steps is refused with 409 `flow_has_no_steps`.
-   *
-   * Supports an optional `Idempotency-Key` header (1-255 printable ASCII
-   * characters). The run identity is derived from the key, so a retry never starts a
-   * second run. Replays with the same key and an identical body return the original
-   * status and the original `executionIds`; a changed body under the same key
-   * returns 422 `idempotency_key_reused`.
-   */
-  run(params?: FlowsAPI.FlowRunParams, options?: RequestOptions): APIPromise<FlowsAPI.FlowRunResponse> {
-    const result = this.api.workflows.flows.run(
-      this.id,
-      { ...params },
-      boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
-    );
-    return result;
-  }
-
-  /**
-   * Clear a flow's blocked status after fixing the underlying issue. Idempotent —
-   * safe to call on already-healthy flows.
-   */
-  unblock(options?: RequestOptions): APIPromise<FlowsAPI.FlowUnblockResponse> {
-    const result = this.api.workflows.flows.unblock(
-      this.id,
-      boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
-    );
-    return result;
-  }
-
-  /**
-   * Create a copy of an existing flow, including its actions and settings. The
-   * optional body can override the new flow's `name` and target `deviceIds`. Returns
-   * 404 if the source flow does not exist.
-   *
-   * Supports an optional `Idempotency-Key` header (1-255 printable ASCII
-   * characters). Replays with the same key and an identical body return the original
-   * 201; a changed body under the same key returns 422 `idempotency_key_reused`.
-   */
-  clone(params?: FlowsAPI.FlowCloneParams, options?: RequestOptions): APIPromise<Flow> {
-    const result = this.api.workflows.flows.clone(
-      this.id,
-      { ...params },
-      boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
-    );
-    return result._thenUnwrap((info) => new Flow(this.api, info['data']['id'], info, false, 'data'));
-  }
-
-  /**
-   * Performs a real verification run on a device.
-   *
-   * Run a bound, deduplicated **verification** of this flow on exactly one device as
-   * a real run.
-   *
-   * Unlike a normal trigger firing, verification:
-   *
-   * - runs a flow that is `enabled` OR `disabled` (an archived flow returns 404);
-   * - refuses routines without steps with 409 `flow_has_no_steps`;
-   * - targets one device (`deviceId`, or the single bound device);
-   * - is idempotent per `invocationId`: a repeat returns the existing run
-   *   (`deduplicated: true`, HTTP 200) instead of enqueuing another (HTTP 202);
-   * - never mutates flow health, `lastTriggeredAt`, or the repair loop.
-   *
-   * Per-activation payload gate:
-   *
-   * - `custom`: validates the payload against the custom payload schema (422 on
-   *   failure).
-   * - `event`: validates the payload against the event catalog schema and evaluates
-   *   the trigger conditions; a failing gate returns 409 `conditions_not_met` with
-   *   the dry-run report.
-   * - `schedule`: uses the stored trigger payload as event.payload; request payload
-   *   overrides are ignored.
-   */
-  verify(params: FlowsAPI.FlowVerifyParams, options?: RequestOptions): APIPromise<Execution> {
-    const result = this.api.workflows.flows.verify(
-      this.id,
-      { ...params },
-      boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
-    );
-    return result._thenUnwrap(
-      (info) => new Execution(this.api, info['data']['executionId'], info, false, 'data'),
-    );
-  }
-
-  async [Symbol.asyncDispose](): Promise<void> {}
-}
-
-export type ScheduledRunInfo =
-  | ScheduledRunsAPI.ScheduledRunCreateResponse
-  | NonNullable<NonNullable<ScheduledRunsAPI.ScheduledRunListResponse>['items']>[number];
-
-export class ScheduledRun {
-  constructor(
-    readonly api: Raw,
-    readonly flowID: string,
-    readonly id: string,
-    public info: ScheduledRunInfo | undefined = undefined,
-    private owned = false,
-    private infoRoot = 'data',
   ) {
     configureObject(this);
   }
 
   toJSON(): ReturnType<typeof objectSnapshot> {
-    return objectSnapshot(
-      'ScheduledRun',
-      this.id,
-      this.info === undefined ? undefined : { status: this.status, runAt: this.runAt },
-    );
-  }
-
-  /** Reads only the last create/list snapshot without making a request; fromId/from_id handles have no data. */
-  get status(): 'scheduled' | 'started' | 'skipped' | 'failed' | 'missed' | 'cancelled' | undefined {
-    return objectFieldValue(this.info, this.infoRoot, 'status') as
-      'scheduled' | 'started' | 'skipped' | 'failed' | 'missed' | 'cancelled' | undefined;
-  }
-
-  /** Reads only the last create/list snapshot without making a request; fromId/from_id handles have no data. */
-  get runAt(): string | undefined {
-    return objectFieldValue(this.info, this.infoRoot, 'runAt') as string | undefined;
-  }
-
-  /**
-   * Cancel a planned flow run
-   */
-  cancel(options?: RequestOptions): APIPromise<ScheduledRunsAPI.ScheduledRunCancelResponse> {
-    const result = this.api.workflows.flows.scheduledRuns.cancel(
-      this.id,
-      { flowId: this.flowID },
-      boundOptions(options, [
-        { name: 'scheduledRunId', location: 'path', value: this.id },
-        { name: 'flowId', location: 'path', value: this.flowID },
-      ]),
-    );
-    return result;
+    return objectSnapshot('Flow', this.id);
   }
 
   async [Symbol.asyncDispose](): Promise<void> {}
 }
 
-export type ExecutionInfo =
-  | ExecutionsAPI.ExecutionRetrieveResponse
-  | FlowsAPI.FlowVerifyResponse
-  | NonNullable<NonNullable<ExecutionsAPI.ExecutionListResponse>['items']>[number];
+export type ExecutionInfo = never;
 
 export class Execution {
-  readonly screenshots;
-
   constructor(
     readonly api: Raw,
     readonly id: string,
     public info: ExecutionInfo | undefined = undefined,
     private owned = false,
-    private infoRoot = 'data',
   ) {
     configureObject(this);
-    this.screenshots = {
-      /**
-       * Redirects (302) to a freshly signed, time-limited image URL for a screenshot
-       * captured during this execution. Owner-gated: 404 if the execution or the
-       * screenshot does not belong to the caller.
-       */
-      retrieve: (screenshotID: string, options?: RequestOptions): APIPromise<void> => {
-        const result = this.api.workflows.executions.screenshots.retrieve(
-          screenshotID,
-          { executionId: this.id },
-          boundOptions(options, [{ name: 'executionId', location: 'path', value: this.id }]),
-        );
-        return result;
-      },
-    };
   }
 
   toJSON(): ReturnType<typeof objectSnapshot> {
-    return objectSnapshot(
-      'Execution',
-      this.id,
-      this.info === undefined ? undefined : { status: this.status },
-    );
-  }
-
-  refresh(
-    params?: ExecutionsAPI.ExecutionRetrieveParams,
-    options?: RequestOptions,
-  ): APIPromise<ExecutionsAPI.ExecutionRetrieveResponse> {
-    const result = this.api.workflows.executions.retrieve(
-      this.id,
-      { ...params },
-      boundOptions(options, [{ name: 'executionId', location: 'path', value: this.id }]),
-    );
-    return result._thenUnwrap((info) => {
-      this.info = info;
-      this.infoRoot = 'data';
-      return info;
-    });
-  }
-
-  /** Reads the last response without making a request. */
-  get status():
-    'pending' | 'running' | 'success' | 'failed' | 'cancelled' | 'skipped' | 'invalid' | undefined {
-    return objectFieldValue(this.info, this.infoRoot, 'status') as
-      'pending' | 'running' | 'success' | 'failed' | 'cancelled' | 'skipped' | 'invalid' | undefined;
-  }
-
-  /**
-   * Stops the execution between steps and marks it cancelled. Idempotent-ish:
-   * already-terminal executions return 409.
-   */
-  abort(options?: RequestOptions): APIPromise<ExecutionsAPI.ExecutionAbortResponse> {
-    const result = this.api.workflows.executions.abort(
-      this.id,
-      boundOptions(options, [{ name: 'executionId', location: 'path', value: this.id }]),
-    );
-    return result;
+    return objectSnapshot('Execution', this.id);
   }
 
   async [Symbol.asyncDispose](): Promise<void> {}
@@ -7231,7 +6838,10 @@ export class RoutineFile {
 
   /**
    * Redirects (302) to a time-limited (at most 5 minutes) download URL for the file.
-   * 404 when the file does not exist or belongs to someone else.
+   * 404 `file_not_found` when the file does not exist or belongs to someone else;
+   * 410 `file_gone` when it existed and is no longer available; 503
+   * `storage_unavailable` (with `Retry-After`) when storage cannot answer now,
+   * `storage_not_configured` (no `Retry-After`) when storage is not set up.
    */
   async download(options?: RequestOptions): Promise<Uint8Array> {
     const response = await this.api.routineFiles
@@ -7243,100 +6853,865 @@ export class RoutineFile {
   async [Symbol.asyncDispose](): Promise<void> {}
 }
 
-export type AgentFileInfo =
-  | FilesAPI.FileConfirmResponse
-  | NonNullable<NonNullable<FilesAPI.FileListResponse>['files']>[number]
-  | NonNullable<NonNullable<AgentsFilesAPI.FileListResponse>['files']>[number];
+export type RoutineInfo =
+  | ResourcesRoutinesAPI.RoutineCreateResponse
+  | ResourcesRoutinesAPI.RoutineRetrieveResponse
+  | ResourcesRoutinesAPI.RoutineCloneResponse
+  | NonNullable<NonNullable<ResourcesRoutinesAPI.RoutineListResponse>['items']>[number];
 
-export class AgentFile {
+export class Routine {
+  readonly runs;
+
+  readonly batches;
+
+  readonly scheduledRuns;
+
+  readonly state;
+
+  readonly actions;
+
+  readonly delivery;
+
+  readonly repairs;
+
+  readonly document;
+
   constructor(
     readonly api: Raw,
     readonly id: string,
-    public info: AgentFileInfo | undefined = undefined,
+    public info: RoutineInfo | undefined = undefined,
     private owned = false,
-    private infoRoot = '',
+    private infoRoot = 'data',
+  ) {
+    configureObject(this);
+    this.runs = {
+      /**
+       * Return aggregate execution metrics — total count, counts by status, average
+       * duration, and the last execution time. Can be scoped by `flowId` (one or more
+       * flows), `agentId`, `triggerId`, and a `from`/`to` time range.
+       */
+      metrics: (
+        params?: Omit<RoutinesRunsAPI.RunMetricsParams, 'flowId'>,
+        options?: RequestOptions,
+      ): APIPromise<RoutinesRunsAPI.RunMetricsResponse> => {
+        const result = this.api.routines.runs.metrics(
+          { ...params, flowId: this.id },
+          boundOptions(options, [{ name: 'flowId', location: 'query', value: this.id }]),
+        );
+        return result;
+      },
+    };
+    this.batches = new RoutineBatchManager(this.api, this.id);
+    this.scheduledRuns = {
+      /**
+       * Plan Run now for a future time, using the same devices, payload rules and
+       * admission at fire time. A flow can have at most 100 scheduled runs. Supports an
+       * optional Idempotency-Key; a replay returns the current scheduled run with the
+       * original 201 status.
+       */
+      create: (
+        params: ScheduledRunsAPI.ScheduledRunCreateParams,
+        options?: RequestOptions,
+      ): APIPromise<ScheduledRunsAPI.ScheduledRunCreateResponse> => {
+        const result = this.api.routines.scheduledRuns.create(
+          this.id,
+          { ...params },
+          boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
+        );
+        return result;
+      },
+      /**
+       * Lists upcoming runs by default, including claimed runs awaiting dispatch. Set
+       * status=all to include terminal rows. Ordered by runAt ascending.
+       */
+      list: (
+        params?: ScheduledRunsAPI.ScheduledRunListParams,
+        options?: RequestOptions,
+      ): APIPromise<ScheduledRunsAPI.ScheduledRunListResponse> => {
+        const result = this.api.routines.scheduledRuns.list(
+          this.id,
+          { ...params },
+          boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
+        );
+        return result;
+      },
+      /**
+       * Cancel a planned routine run
+       */
+      cancel: (
+        scheduledRunID: string,
+        options?: RequestOptions,
+      ): APIPromise<ScheduledRunsAPI.ScheduledRunCancelResponse> => {
+        const result = this.api.routines.scheduledRuns.cancel(
+          scheduledRunID,
+          { flowId: this.id },
+          boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
+        );
+        return result;
+      },
+    };
+    this.state = {
+      /**
+       * List the keys a routine has saved with `state.save`, with the metadata of each
+       * key's newest version.
+       */
+      list: (options?: RequestOptions): APIPromise<RoutinesStateAPI.StateListResponse> => {
+        const result = this.api.routines.state.list(
+          this.id,
+          boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
+        );
+        return result;
+      },
+      /**
+       * Delete every version of one state key. The next `state.load` of the key reports
+       * `found: false`. Deleting an unknown key succeeds.
+       */
+      delete: (key: string, options?: RequestOptions): APIPromise<RoutinesStateAPI.StateDeleteResponse> => {
+        const result = this.api.routines.state.delete(
+          key,
+          { flowId: this.id },
+          boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
+        );
+        return result;
+      },
+      /**
+       * Return the retained versions of one state key, newest first, including each
+       * saved value. An unknown key returns an empty list.
+       */
+      listVersions: (
+        key: string,
+        options?: RequestOptions,
+      ): APIPromise<RoutinesStateAPI.StateListVersionsResponse> => {
+        const result = this.api.routines.state.listVersions(
+          key,
+          { flowId: this.id },
+          boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
+        );
+        return result;
+      },
+    };
+    this.actions = {
+      /**
+       * Append a single action to a flow at the given `position`, optionally nesting it
+       * under a `parentFlowActionId` or supplying its own `children`. Supports a
+       * `nameOverride`, param `overrides`, and `continueOnError`. Returns 404 if the
+       * flow does not exist.
+       *
+       * Supports an optional `Idempotency-Key` header (1-255 printable ASCII
+       * characters). Replays with the same key and an identical body return the original
+       * 201; a changed body under the same key returns 422 `idempotency_key_reused`.
+       */
+      create: (
+        params: RoutinesActionsAPI.ActionCreateParams,
+        options?: RequestOptions,
+      ): APIPromise<RoutinesActionsAPI.ActionCreateResponse> => {
+        const result = this.api.routines.actions.create(
+          this.id,
+          { ...params },
+          boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
+        );
+        return result;
+      },
+      /**
+       * Return the ordered list of actions attached to a flow, including any nested
+       * child actions. Returns 404 if the flow does not exist.
+       */
+      list: (options?: RequestOptions): APIPromise<RoutinesActionsAPI.ActionListResponse> => {
+        const result = this.api.routines.actions.list(
+          this.id,
+          boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
+        );
+        return result;
+      },
+      /**
+       * Remove a single action from a flow by its `flowActionId`. Returns 404 if the
+       * flow or flow action does not exist.
+       */
+      delete: (
+        flowActionID: string,
+        options?: RequestOptions,
+      ): APIPromise<RoutinesActionsAPI.ActionDeleteResponse> => {
+        const result = this.api.routines.actions.delete(
+          flowActionID,
+          { flowId: this.id },
+          boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
+        );
+        return result;
+      },
+      /**
+       * Replace a flow's entire action list with the supplied set (at least one
+       * required). Each action references an `actionId` and a unique `position`, and may
+       * include nested `children`, a `nameOverride`, param `overrides`, and a
+       * `continueOnError` flag. Returns 404 if the flow does not exist.
+       */
+      replace: (
+        params: RoutinesActionsAPI.ActionReplaceParams,
+        options?: RequestOptions,
+      ): APIPromise<RoutinesActionsAPI.ActionReplaceResponse> => {
+        const result = this.api.routines.actions.replace(
+          this.id,
+          { ...params },
+          boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
+        );
+        return result;
+      },
+    };
+    this.delivery = {
+      /**
+       * Return the routine's global run rule: where a run delivers its artifacts, which
+       * kinds (output, screenshot, recording, log), their formats, storage and
+       * retention. `data` is null when the routine delivers nothing. The allowed values
+       * are listed by GET /flows/{flowId}/delivery-options. Returns 404 if the flow does
+       * not exist.
+       */
+      retrieve: (options?: RequestOptions): APIPromise<DeliveryAPI.DeliveryRetrieveResponse> => {
+        const result = this.api.routines.delivery.retrieve(
+          this.id,
+          boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
+        );
+        return result;
+      },
+      /**
+       * Partially update the routine's global run rule; omitted fields keep their value
+       * and arrays are replaced as a whole. `destination` is required while delivery is
+       * off, and `destination: null` switches delivery off, including the run log.
+       * Values the destination does not accept (see GET
+       * /flows/{flowId}/delivery-options) are refused with `delivery_invalid`, like the
+       * `delivery` field of PATCH /flows/{flowId}, which maps onto the same rule.
+       * Returns 404 if the flow does not exist.
+       */
+      update: (
+        params?: DeliveryAPI.DeliveryUpdateParams,
+        options?: RequestOptions,
+      ): APIPromise<DeliveryAPI.DeliveryUpdateResponse> => {
+        const result = this.api.routines.delivery.update(
+          this.id,
+          { ...params },
+          boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
+        );
+        return result;
+      },
+      /**
+       * Return the recording/delivery readiness for a flow (recording mode, whether
+       * delivery can include the recording, whether a files.upload action exists, the
+       * first direct OneDrive/Google Drive upload step if any) plus, per destination,
+       * whether the flow owner has an active connection. Returns 404 if the flow does
+       * not exist.
+       */
+      options: (options?: RequestOptions): APIPromise<DeliveryAPI.DeliveryOptionsResponse> => {
+        const result = this.api.routines.delivery.options(
+          this.id,
+          boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
+        );
+        return result;
+      },
+    };
+    this.repairs = {
+      /**
+       * Get a self-healing repair episode
+       */
+      retrieve: (
+        episodeID: string,
+        options?: RequestOptions,
+      ): APIPromise<RepairsAPI.RepairRetrieveResponse> => {
+        const result = this.api.routines.repairs.retrieve(
+          episodeID,
+          { flowId: this.id },
+          boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
+        );
+        return result;
+      },
+      /**
+       * List self-healing repair episodes
+       */
+      list: (options?: RequestOptions): APIPromise<RepairsAPI.RepairListResponse> => {
+        const result = this.api.routines.repairs.list(
+          this.id,
+          boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
+        );
+        return result;
+      },
+    };
+    this.document = {
+      /**
+       * Returns the canonical routine document, including delivery, recording, health,
+       * cooldown, owner wake and scheduled inputs. Unsupported stored behavior returns
+       * document_unsupported with JSON Pointer paths.
+       */
+      retrieve: (options?: RequestOptions): APIPromise<DocumentAPI.DocumentRetrieveResponse> => {
+        const result = this.api.routines.document.retrieve(
+          this.id,
+          boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
+        );
+        return result;
+      },
+      /**
+       * Body: {document}. Preserves enabled state. Omitted settings preserves all stored
+       * settings; present settings replaces them, with absent fields defaulted. Agent
+       * routines require a new version deployed through the agent. Omitted description,
+       * devices and trigger options clear their values. Shared triggers return
+       * trigger_shared and agent-managed routines return routine_agent_managed (409);
+       * shared action definitions are never modified. To enable a disabled routine with
+       * at least one step, the owner can PATCH /flows/{flowId} with enabled: true or
+       * lifecycleStatus: "enabled", without verification. For the verified path used by
+       * agent deploys, call POST /flows/{flowId}/verify then POST
+       * /flows/{flowId}/activate; activation requires a successful verification of the
+       * current graph.
+       */
+      replace: (
+        params?: DocumentAPI.DocumentReplaceParams,
+        options?: RequestOptions,
+      ): APIPromise<DocumentAPI.DocumentReplaceResponse> => {
+        const result = this.api.routines.document.replace(
+          this.id,
+          { ...params },
+          boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
+        );
+        return result;
+      },
+    };
+  }
+
+  toJSON(): ReturnType<typeof objectSnapshot> {
+    return objectSnapshot('Routine', this.id, this.info === undefined ? undefined : { name: this.name });
+  }
+
+  refresh(options?: RequestOptions): APIPromise<ResourcesRoutinesAPI.RoutineRetrieveResponse> {
+    const result = this.api.routines.retrieve(
+      this.id,
+      boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
+    );
+    return result._thenUnwrap((info) => {
+      this.info = info;
+      this.infoRoot = 'data';
+      return info;
+    });
+  }
+
+  /** Reads the last response without making a request. */
+  get name(): string | undefined {
+    return objectFieldValue(this.info, this.infoRoot, 'name') as string | undefined;
+  }
+
+  /**
+   * Partially update a flow's settings — name, trigger binding, enabled state,
+   * target devices, cooldown, or notifications; all fields are optional. `trigger`
+   * (same rules as PATCH /triggers/{triggerId}) and `actions` (same rules as PUT
+   * /flows/{flowId}/actions) save the whole routine in one request: everything is
+   * applied in one transaction, so a rejected part leaves the flow, trigger and
+   * steps unchanged. A trigger shared with another routine is copied for this
+   * routine before it is edited; the response `triggerId` is then the new trigger.
+   * `trigger` and `triggerId` are mutually exclusive. The owner can enable a routine
+   * directly with `enabled: true` or `lifecycleStatus: "enabled"`, without
+   * verification; at least one step is required. For the verified path used by agent
+   * deploys, use POST /flows/{flowId}/verify then POST /flows/{flowId}/activate
+   * instead. Returns 404 if the flow does not exist.
+   */
+  update(
+    params?: ResourcesRoutinesAPI.RoutineUpdateParams,
+    options?: RequestOptions,
+  ): APIPromise<ResourcesRoutinesAPI.RoutineUpdateResponse> {
+    const result = this.api.routines.update(
+      this.id,
+      { ...params },
+      boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
+    );
+    return result;
+  }
+
+  /**
+   * Archives the routine.
+   *
+   * Terminally archive a flow by its ID. Archived flows cannot be restored and are
+   * hidden from customer reads. Repeating the request is idempotent for the owner.
+   * Files saved by its runs are deleted with it.
+   */
+  delete(options?: RequestOptions): APIPromise<ResourcesRoutinesAPI.RoutineDeleteResponse> {
+    const result = this.api.routines.delete(
+      this.id,
+      boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
+    );
+    return result;
+  }
+
+  /**
+   * The verified activation path used by agent deploys: first run POST
+   * /flows/{flowId}/verify, then activate the disabled flow only when the supplied
+   * verification execution succeeded and the flow graph has not changed since
+   * verification. A fresh successful verification also clears an existing block
+   * atomically with activation after all bound devices pass the same existence check
+   * as unblock. An unavailable device returns 400 still_broken and preserves the
+   * block. A block or graph edit after verification began makes it stale. Repeating
+   * activation is idempotent for an already-enabled healthy flow. Alternatively, the
+   * owner can enable a routine with at least one step directly through PATCH
+   * /flows/{flowId} using `enabled: true` or `lifecycleStatus: "enabled"`, without
+   * verification.
+   */
+  activate(
+    params: ResourcesRoutinesAPI.RoutineActivateParams,
+    options?: RequestOptions,
+  ): APIPromise<ResourcesRoutinesAPI.RoutineActivateResponse> {
+    const result = this.api.routines.activate(
+      this.id,
+      { ...params },
+      boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
+    );
+    return result;
+  }
+
+  /**
+   * Simulate this flow firing without storing events, enqueuing jobs, or consuming
+   * cooldown/rate-limit slots.
+   *
+   * Checks referenced Serverless Functions for owner access and version usability. A
+   * missing or not-ready function makes validation invalid and the manual test not
+   * ready. A transient function-check dependency failure returns 503
+   * service_unavailable.
+   *
+   * Works for every trigger activation type:
+   *
+   * - `event`: validates the payload against the event catalog schema and evaluates
+   *   the trigger conditions.
+   * - `custom`: validates the payload against the custom payload schema (conditions
+   *   do not apply).
+   * - `schedule`: overlays request payload fields onto stored trigger inputs,
+   *   validates the result and its step references, and reports the next fire time.
+   *
+   * The response reports `wouldFire` — whether the flow would actually run right now
+   * — alongside the gates that decide it (enabled, device attached, blocked,
+   * cooldown). `rateLimited` is informational and is not folded into `wouldFire`.
+   */
+  dryRun(
+    params?: ResourcesRoutinesAPI.RoutineDryRunParams,
+    options?: RequestOptions,
+  ): APIPromise<ResourcesRoutinesAPI.RoutineDryRunResponse> {
+    const result = this.api.routines.dryRun(
+      this.id,
+      { ...params },
+      boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
+    );
+    return result;
+  }
+
+  /**
+   * Immediately enqueue one live execution on every device bound to the flow,
+   * regardless of whether its trigger is event-based, custom, or scheduled. A
+   * routine without steps is refused with 409 `flow_has_no_steps`.
+   *
+   * Supports an optional `Idempotency-Key` header (1-255 printable ASCII
+   * characters). The run identity is derived from the key, so a retry never starts a
+   * second run. Replays with the same key and an identical body return the original
+   * status and the original `executionIds`; a changed body under the same key
+   * returns 422 `idempotency_key_reused`.
+   */
+  run(
+    params?: ResourcesRoutinesAPI.RoutineRunParams,
+    options?: RequestOptions,
+  ): APIPromise<ResourcesRoutinesAPI.RoutineRunResponse> {
+    const result = this.api.routines.run(
+      this.id,
+      { ...params },
+      boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
+    );
+    return result;
+  }
+
+  /**
+   * Clear a flow's blocked status after fixing the underlying issue. Idempotent: a
+   * non-blocked flow is returned unchanged, preserving failure evidence and
+   * timestamps without function or device preflight.
+   */
+  unblock(options?: RequestOptions): APIPromise<ResourcesRoutinesAPI.RoutineUnblockResponse> {
+    const result = this.api.routines.unblock(
+      this.id,
+      boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
+    );
+    return result;
+  }
+
+  /**
+   * Create a copy of an existing flow, including its actions and settings. The copy
+   * gets its own copy of the trigger (same activation, schedule, timezone, event
+   * type, conditions, payload schema and payload) with a new trigger id, so editing
+   * one flow's trigger never changes the other. The optional body can override the
+   * new flow's `name` and target `deviceIds`. Returns 404 if the source flow does
+   * not exist.
+   *
+   * Supports an optional `Idempotency-Key` header (1-255 printable ASCII
+   * characters). Replays with the same key and an identical body return the original
+   * 201; a changed body under the same key returns 422 `idempotency_key_reused`.
+   */
+  clone(params?: ResourcesRoutinesAPI.RoutineCloneParams, options?: RequestOptions): APIPromise<Routine> {
+    const result = this.api.routines.clone(
+      this.id,
+      { ...params },
+      boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
+    );
+    return result._thenUnwrap((info) => new Routine(this.api, info['data']['id'], info, false, 'data'));
+  }
+
+  /**
+   * Performs a real verification run on a device.
+   *
+   * Run a bound, deduplicated **verification** of this flow on exactly one device as
+   * a real run.
+   *
+   * Unlike a normal trigger firing, verification:
+   *
+   * - runs a flow that is `enabled` OR `disabled` (an archived flow returns 404);
+   * - refuses routines without steps with 409 `flow_has_no_steps`;
+   * - targets one device (`deviceId`, or the single bound device);
+   * - is idempotent per `invocationId`: a repeat returns the existing run
+   *   (`deduplicated: true`, HTTP 200) instead of enqueuing another (HTTP 202);
+   * - never mutates flow health, `lastTriggeredAt`, or the repair loop.
+   *
+   * Per-activation payload gate:
+   *
+   * - `custom`: validates the payload against the custom payload schema (422 on
+   *   failure).
+   * - `event`: validates the payload against the event catalog schema and evaluates
+   *   the trigger conditions; a failing gate returns 409 `conditions_not_met` with
+   *   the dry-run report.
+   * - `schedule`: overlays request payload fields onto stored trigger inputs as
+   *   event.payload for this run only.
+   */
+  verify(params: ResourcesRoutinesAPI.RoutineVerifyParams, options?: RequestOptions): APIPromise<RoutineRun> {
+    const result = this.api.routines.verify(
+      this.id,
+      { ...params },
+      boundOptions(options, [{ name: 'flowId', location: 'path', value: this.id }]),
+    );
+    return result._thenUnwrap(
+      (info) => new RoutineRun(this.api, info['data']['executionId'], info, false, 'data'),
+    );
+  }
+
+  async [Symbol.asyncDispose](): Promise<void> {}
+}
+
+export type RoutineRunInfo =
+  | RoutinesRunsAPI.RunRetrieveResponse
+  | ResourcesRoutinesAPI.RoutineVerifyResponse
+  | RoutinesRunsAPI.RunAbortResponse
+  | NonNullable<NonNullable<RoutinesRunsAPI.RunListResponse>['items']>[number];
+
+export class RoutineRun {
+  constructor(
+    readonly api: Raw,
+    readonly id: string,
+    public info: RoutineRunInfo | undefined = undefined,
+    private owned = false,
+    private infoRoot = 'data',
   ) {
     configureObject(this);
   }
 
   toJSON(): ReturnType<typeof objectSnapshot> {
     return objectSnapshot(
-      'AgentFile',
+      'RoutineRun',
       this.id,
-      this.info === undefined ? undefined : { filename: this.filename, displayName: this.displayName },
+      this.info === undefined ? undefined : { status: this.status },
     );
   }
 
-  /** Reads only the last create/list snapshot without making a request; fromId/from_id handles have no data. */
+  refresh(
+    params?: RoutinesRunsAPI.RunRetrieveParams,
+    options?: RequestOptions,
+  ): APIPromise<RoutinesRunsAPI.RunRetrieveResponse> {
+    const result = this.api.routines.runs.retrieve(
+      this.id,
+      { ...params },
+      boundOptions(options, [{ name: 'executionId', location: 'path', value: this.id }]),
+    );
+    return result._thenUnwrap((info) => {
+      this.info = info;
+      this.infoRoot = 'data';
+      return info;
+    });
+  }
+
+  /** Reads the last response without making a request. */
+  get status():
+    'pending' | 'running' | 'success' | 'failed' | 'cancelled' | 'skipped' | 'invalid' | undefined {
+    return objectFieldValue(this.info, this.infoRoot, 'status') as
+      'pending' | 'running' | 'success' | 'failed' | 'cancelled' | 'skipped' | 'invalid' | undefined;
+  }
+
+  /**
+   * Redirects (302) to a freshly signed, time-limited image URL for a screenshot
+   * captured during this execution. Owner-gated: 404 if the execution or the
+   * screenshot does not belong to the caller.
+   */
+  screenshot(screenshotID: string, options?: RequestOptions): APIPromise<void> {
+    const result = this.api.routines.runs.screenshot(
+      screenshotID,
+      { executionId: this.id },
+      boundOptions(options, [{ name: 'executionId', location: 'path', value: this.id }]),
+    );
+    return result;
+  }
+
+  /**
+   * Stops the execution between steps and marks it cancelled. Idempotent-ish:
+   * already-terminal executions return 409.
+   */
+  abort(options?: RequestOptions): APIPromise<RoutineRun> {
+    const result = this.api.routines.runs.abort(
+      this.id,
+      boundOptions(options, [{ name: 'executionId', location: 'path', value: this.id }]),
+    );
+    return result._thenUnwrap((info) => new RoutineRun(this.api, info['data']['id'], info, false, 'data'));
+  }
+
+  /** Wait for the declared success condition; failure raises with the last response. */
+  wait(options: WaitOptions = {}): Promise<RoutinesRunsAPI.RunRetrieveResponse> {
+    return waitFor(
+      options,
+      600000,
+      1000,
+      async (signal, timeout) => {
+        const requestOptions: RequestOptions = { ...options, signal, timeout, maxRetries: 0 };
+        const result = await this.api.routines.runs.retrieve(
+          this.id,
+          {},
+          boundOptions(requestOptions, [{ name: 'executionId', location: 'path', value: this.id }]),
+        );
+        this.info = result;
+        this.infoRoot = 'data';
+        const state = result['data']['status'];
+        if ((['success'] as readonly string[]).includes(state)) return { done: true, result };
+        if ((['failed', 'cancelled', 'skipped', 'invalid'] as readonly string[]).includes(state))
+          throw new WaitFailureError(result);
+        return { done: false, result };
+      },
+      retryPoll,
+      30000,
+    );
+  }
+
+  async [Symbol.asyncDispose](): Promise<void> {}
+}
+
+export type RoutineBatchInfo =
+  | BatchesAPI.BatchCreateResponse
+  | BatchesAPI.BatchRetrieveResponse
+  | NonNullable<NonNullable<BatchesAPI.BatchListResponse>['items']>[number];
+
+export class RoutineBatch {
+  constructor(
+    readonly api: Raw,
+    readonly flowID: string,
+    readonly id: string,
+    public info: RoutineBatchInfo | undefined = undefined,
+    private owned = false,
+    private infoRoot = 'data',
+  ) {
+    configureObject(this);
+  }
+
+  toJSON(): ReturnType<typeof objectSnapshot> {
+    return objectSnapshot(
+      'RoutineBatch',
+      this.id,
+      this.info === undefined ? undefined : { status: this.status },
+    );
+  }
+
+  refresh(options?: RequestOptions): APIPromise<BatchesAPI.BatchRetrieveResponse> {
+    const result = this.api.routines.batches.retrieve(
+      this.id,
+      { flowId: this.flowID },
+      boundOptions(options, [
+        { name: 'batchId', location: 'path', value: this.id },
+        { name: 'flowId', location: 'path', value: this.flowID },
+      ]),
+    );
+    return result._thenUnwrap((info) => {
+      this.info = info;
+      this.infoRoot = 'data';
+      return info;
+    });
+  }
+
+  /** Reads the last response without making a request. */
+  get status(): 'pending' | 'running' | 'suspended' | 'succeeded' | 'failed' | 'cancelled' | undefined {
+    return objectFieldValue(this.info, this.infoRoot, 'status') as
+      'pending' | 'running' | 'suspended' | 'succeeded' | 'failed' | 'cancelled' | undefined;
+  }
+
+  /**
+   * Suspending stops new items and cancels the running attempts without using a
+   * retry; resuming continues and restarts the deadline clock.
+   */
+  update(
+    params: Omit<BatchesAPI.BatchUpdateParams, 'flowId'>,
+    options?: RequestOptions,
+  ): APIPromise<BatchesAPI.BatchUpdateResponse> {
+    const result = this.api.routines.batches.update(
+      this.id,
+      { ...params, flowId: this.flowID },
+      boundOptions(options, [
+        { name: 'batchId', location: 'path', value: this.id },
+        { name: 'flowId', location: 'path', value: this.flowID },
+      ]),
+    );
+    return result;
+  }
+
+  /**
+   * Cancels the pending items and the running attempts. Cancelling an already
+   * cancelled batch returns it unchanged.
+   */
+  cancel(options?: RequestOptions): APIPromise<BatchesAPI.BatchCancelResponse> {
+    const result = this.api.routines.batches.cancel(
+      this.id,
+      { flowId: this.flowID },
+      boundOptions(options, [
+        { name: 'batchId', location: 'path', value: this.id },
+        { name: 'flowId', location: 'path', value: this.flowID },
+      ]),
+    );
+    return result;
+  }
+
+  /**
+   * Streams one JSON object per item in index order, including unfinished items with
+   * `result: null`. Only the current attempt is included. Step bodies above 256 KiB
+   * use a response-cap marker; results above 1 MiB replace every step body with that
+   * marker and set `result.truncated: true`. If file metadata is unavailable after
+   * the response has started, the stream ends with an error; retry from the last
+   * cursor. Results remain available while the batch exists.
+   */
+  results(options?: RequestOptions): APIPromise<JSONLDecoder<BatchesAPI.BatchItemWithResult>> {
+    const result = this.api.routines.batches.results(
+      this.id,
+      { flowId: this.flowID },
+      boundOptions(options, [
+        { name: 'batchId', location: 'path', value: this.id },
+        { name: 'flowId', location: 'path', value: this.flowID },
+      ]),
+    );
+    return result;
+  }
+
+  /**
+   * Ordered by item index. Filter with `status`; add current attempt results with
+   * `include=result`.
+   */
+  items(
+    params?: Omit<BatchesAPI.BatchListItemsParams, 'flowId'>,
+    options?: RequestOptions,
+  ): APIPromise<BatchesAPI.BatchListItemsResponse> {
+    const result = this.api.routines.batches.listItems(
+      this.id,
+      { ...params, flowId: this.flowID },
+      boundOptions(options, [
+        { name: 'batchId', location: 'path', value: this.id },
+        { name: 'flowId', location: 'path', value: this.flowID },
+      ]),
+    );
+    return result;
+  }
+
+  /** Wait for the declared success condition; failure raises with the last response. */
+  wait(options: WaitOptions = {}): Promise<BatchesAPI.BatchRetrieveResponse> {
+    return waitFor(
+      options,
+      600000,
+      1000,
+      async (signal, timeout) => {
+        const requestOptions: RequestOptions = { ...options, signal, timeout, maxRetries: 0 };
+        const result = await this.api.routines.batches.retrieve(
+          this.id,
+          { flowId: this.flowID },
+          boundOptions(requestOptions, [
+            { name: 'batchId', location: 'path', value: this.id },
+            { name: 'flowId', location: 'path', value: this.flowID },
+          ]),
+        );
+        this.info = result;
+        this.infoRoot = 'data';
+        const state = result['data']['status'];
+        if ((['succeeded'] as readonly string[]).includes(state)) return { done: true, result };
+        if (
+          (['failed', 'cancelled'] as readonly string[]).includes(state) ||
+          !(['pending', 'running', 'suspended'] as readonly string[]).includes(state)
+        )
+          throw new WaitFailureError(result);
+        return { done: false, result };
+      },
+      retryPoll,
+      30000,
+    );
+  }
+
+  async [Symbol.asyncDispose](): Promise<void> {}
+}
+
+export type FileObjectInfo =
+  | FilesAPI.FileRetrieveResponse
+  | NonNullable<NonNullable<NonNullable<FilesAPI.FileListResponse>['data']>['items']>[number];
+
+export class FileObject {
+  constructor(
+    readonly api: Raw,
+    readonly id: string,
+    public info: FileObjectInfo | undefined = undefined,
+    private owned = false,
+    private infoRoot = 'data',
+  ) {
+    configureObject(this);
+  }
+
+  toJSON(): ReturnType<typeof objectSnapshot> {
+    return objectSnapshot(
+      'FileObject',
+      this.id,
+      this.info === undefined ? undefined : { filename: this.filename, status: this.status },
+    );
+  }
+
+  refresh(options?: RequestOptions): APIPromise<FilesAPI.FileRetrieveResponse> {
+    const result = this.api.files.retrieve(
+      this.id,
+      boundOptions(options, [{ name: 'id', location: 'path', value: this.id }]),
+    );
+    return result._thenUnwrap((info) => {
+      this.info = info;
+      this.infoRoot = 'data';
+      return info;
+    });
+  }
+
+  /** Reads the last response without making a request. */
   get filename(): string | undefined {
     return objectFieldValue(this.info, this.infoRoot, 'filename') as string | undefined;
   }
 
-  /** Reads only the last create/list snapshot without making a request; fromId/from_id handles have no data. */
-  get displayName(): string | null | undefined {
-    return objectFieldValue(this.info, this.infoRoot, 'displayName') as string | null | undefined;
+  /** Reads the last response without making a request. */
+  get status(): 'pending' | 'ready' | 'deleting' | 'deleted' | undefined {
+    return objectFieldValue(this.info, this.infoRoot, 'status') as
+      'pending' | 'ready' | 'deleting' | 'deleted' | undefined;
   }
 
   /**
-   * Partial update of `displayName` and/or `enabled`. Only files with `zone=skills`
-   * are mutable; other zones return 422 `unsupported_zone`.
+   * Idempotent deletion of one file the owner may delete (see `deletable`);
+   * repeating returns 204. Object bytes are removed eventually.
    */
-  update(
-    params?: FilesAPI.FileUpdateParams,
-    options?: RequestOptions,
-  ): APIPromise<FilesAPI.FileUpdateResponse> {
-    const result = this.api.files.update(
-      this.id,
-      { ...params },
-      boundOptions(options, [{ name: 'fileId', location: 'path', value: this.id }]),
-    );
-    return result;
-  }
-
-  /**
-   * Hard-delete a file.
-   */
-  delete(options?: RequestOptions): APIPromise<FilesAPI.FileDeleteResponse> {
+  delete(options?: RequestOptions): APIPromise<void> {
     const result = this.api.files.delete(
       this.id,
-      boundOptions(options, [{ name: 'fileId', location: 'path', value: this.id }]),
+      boundOptions(options, [{ name: 'id', location: 'path', value: this.id }]),
     );
     return result;
   }
 
   /**
-   * Soft-cancels an in-flight upload before confirm, transitioning it to expired and
-   * deleting the underlying object. Only acts on `pending` uploads — refuses to
-   * touch `ready` files, so confirmed files are never removed. Idempotent:
-   * `{ cancelled: false }` if the file exists but is no longer pending.
+   * Download file contents
    */
-  cancelPending(options?: RequestOptions): APIPromise<FilesAPI.FileCancelPendingResponse> {
-    const result = this.api.files.cancelPending(
-      this.id,
-      boundOptions(options, [{ name: 'fileId', location: 'path', value: this.id }]),
-    );
-    return result;
-  }
-
-  /**
-   * Confirm a file upload after validating the stored object with a server-side HEAD
-   * request.
-   */
-  confirm(options?: RequestOptions): APIPromise<FilesAPI.FileConfirmResponse> {
-    const result = this.api.files.confirm(
-      this.id,
-      boundOptions(options, [{ name: 'fileId', location: 'path', value: this.id }]),
-    );
-    return result;
-  }
-
-  /**
-   * Redirects to a short-lived presigned download URL. Missing, non-ready, and files
-   * owned by another tenant all return the same 404 response.
-   */
-  async download(options?: RequestOptions): Promise<Uint8Array> {
+  async contents(options?: RequestOptions): Promise<Uint8Array> {
     const response = await this.api.files
-      .download(this.id, boundOptions(options, [{ name: 'fileId', location: 'path', value: this.id }]))
+      .contents(this.id, boundOptions(options, [{ name: 'id', location: 'path', value: this.id }]))
       .asResponse();
     return new Uint8Array(await response.arrayBuffer());
   }
@@ -7375,18 +7750,13 @@ export class Agent {
       list: (
         params?: AgentsFilesAPI.FileListParams,
         options?: RequestOptions,
-      ): ObjectPager<AgentFile, AgentsFilesAPI.FileListResponse> => {
-        return new ObjectPager(async () => {
-          const response = await this.api.agents.files.list(
-            this.id,
-            { ...params },
-            boundOptions(options, [{ name: 'agentId', location: 'path', value: this.id }]),
-          );
-          return new PagedObjectPage(
-            (response['files'] ?? []).map((info) => new AgentFile(this.api, info['fileId'], info, false, '')),
-            response,
-          );
-        });
+      ): APIPromise<AgentsFilesAPI.FileListResponse> => {
+        const result = this.api.agents.files.list(
+          this.id,
+          { ...params },
+          boundOptions(options, [{ name: 'agentId', location: 'path', value: this.id }]),
+        );
+        return result;
       },
     };
     this.conversations = {
@@ -7714,6 +8084,26 @@ export class PhoneNumber {
           );
         };
         return new ObjectPager(() => load(params?.['page'] ?? 1));
+      },
+      /**
+       * Deletes one of the caller's messages. Inbound messages received on a BYO phone
+       * are also removed from that phone; this takes one to three minutes, so the call
+       * returns 202 and `deletion.state` shows the progress. A deleted message is no
+       * longer returned by any read. The sender's own phone is never affected.
+       *
+       * @example
+       * ```ts
+       * const message = await client.numbers.messages.delete(
+       *   '550e8400-e29b-41d4-a716-446655440000',
+       * );
+       * ```
+       */
+      delete: (options?: RequestOptions): APIPromise<NumbersMessagesAPI.MessageDeleteResponse> => {
+        const result = this.api.numbers.messages.delete(
+          this.id,
+          boundOptions(options, [{ name: 'id', location: 'path', value: this.id }]),
+        );
+        return result;
       },
     };
   }
