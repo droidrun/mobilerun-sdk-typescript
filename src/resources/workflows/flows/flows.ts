@@ -42,8 +42,10 @@ export class Flows extends APIResource {
   state: StateAPI.State = new StateAPI.State(this._client);
 
   /**
-   * Create a flow that binds a trigger (`triggerId`) to an ordered list of actions.
-   * The list may be empty or omitted: a routine without steps is stored disabled and
+   * Create a flow that binds a trigger to an ordered list of actions. Send either
+   * `triggerId` (an existing trigger) or `trigger` (a new trigger created with the
+   * flow in one transaction; if the create fails no trigger is left behind). The
+   * list may be empty or omitted: a routine without steps is stored disabled and
    * cannot be enabled, run or verified until it has a step. Enabling it returns 400
    * with "Add a step before enabling this routine". Optional settings include target
    * `deviceIds`, a cooldown (`cooldownSeconds`/`cooldownScope`), and webhook
@@ -52,6 +54,8 @@ export class Flows extends APIResource {
    * Supports an optional `Idempotency-Key` header (1-255 printable ASCII
    * characters). Replays with the same key and an identical body return the original
    * 201; a changed body under the same key returns 422 `idempotency_key_reused`.
+   *
+   * @deprecated
    */
   create(body: FlowCreateParams, options?: RequestOptions): APIPromise<FlowCreateResponse> {
     return this._client.post('/flows', { body, ...options });
@@ -60,6 +64,8 @@ export class Flows extends APIResource {
   /**
    * Fetch a single flow by its ID, including its trigger binding, configuration, and
    * current status. Returns 404 if no flow matches.
+   *
+   * @deprecated
    */
   retrieve(flowID: string, options?: RequestOptions): APIPromise<FlowRetrieveResponse> {
     return this._client.get(path`/flows/${flowID}`, options);
@@ -67,13 +73,19 @@ export class Flows extends APIResource {
 
   /**
    * Partially update a flow's settings — name, trigger binding, enabled state,
-   * target devices, cooldown, or notifications; all fields are optional. The owner
-   * can enable a routine directly with `enabled: true` or
-   * `lifecycleStatus: "enabled"`, without verification; at least one step is
-   * required. For the verified path used by agent deploys, use POST
-   * /flows/{flowId}/verify then POST /flows/{flowId}/activate instead. Actions are
-   * managed through the flow-actions endpoints, not here. Returns 404 if the flow
-   * does not exist.
+   * target devices, cooldown, or notifications; all fields are optional. `trigger`
+   * (same rules as PATCH /triggers/{triggerId}) and `actions` (same rules as PUT
+   * /flows/{flowId}/actions) save the whole routine in one request: everything is
+   * applied in one transaction, so a rejected part leaves the flow, trigger and
+   * steps unchanged. A trigger shared with another routine is copied for this
+   * routine before it is edited; the response `triggerId` is then the new trigger.
+   * `trigger` and `triggerId` are mutually exclusive. The owner can enable a routine
+   * directly with `enabled: true` or `lifecycleStatus: "enabled"`, without
+   * verification; at least one step is required. For the verified path used by agent
+   * deploys, use POST /flows/{flowId}/verify then POST /flows/{flowId}/activate
+   * instead. Returns 404 if the flow does not exist.
+   *
+   * @deprecated
    */
   update(
     flowID: string,
@@ -89,6 +101,8 @@ export class Flows extends APIResource {
    * `status` values (healthy, failing, blocked), `mine` (flows created by the
    * calling actor), `createdBy` (flows created by a given actor id — mutually
    * exclusive with `mine`), plus free-text `search` and ordering.
+   *
+   * @deprecated
    */
   list(
     query: FlowListParams | null | undefined = {},
@@ -101,6 +115,8 @@ export class Flows extends APIResource {
    * Terminally archive a flow by its ID. Archived flows cannot be restored and are
    * hidden from customer reads. Repeating the request is idempotent for the owner.
    * Files saved by its runs are deleted with it.
+   *
+   * @deprecated
    */
   delete(flowID: string, options?: RequestOptions): APIPromise<FlowDeleteResponse> {
     return this._client.delete(path`/flows/${flowID}`, options);
@@ -110,10 +126,16 @@ export class Flows extends APIResource {
    * The verified activation path used by agent deploys: first run POST
    * /flows/{flowId}/verify, then activate the disabled flow only when the supplied
    * verification execution succeeded and the flow graph has not changed since
-   * verification. Repeating activation is idempotent for an already-enabled flow.
-   * Alternatively, the owner can enable a routine with at least one step directly
-   * through PATCH /flows/{flowId} using `enabled: true` or
-   * `lifecycleStatus: "enabled"`, without verification.
+   * verification. A fresh successful verification also clears an existing block
+   * atomically with activation after all bound devices pass the same existence check
+   * as unblock. An unavailable device returns 400 still_broken and preserves the
+   * block. A block or graph edit after verification began makes it stale. Repeating
+   * activation is idempotent for an already-enabled healthy flow. Alternatively, the
+   * owner can enable a routine with at least one step directly through PATCH
+   * /flows/{flowId} using `enabled: true` or `lifecycleStatus: "enabled"`, without
+   * verification.
+   *
+   * @deprecated
    */
   activate(
     flowID: string,
@@ -128,6 +150,8 @@ export class Flows extends APIResource {
    * agent bucket, counting enabled and disabled non-deleted flows. Omit agentId (or
    * use unassigned) for the unassigned bucket. This is advisory; create and clone
    * enforce admission under a bucket lock.
+   *
+   * @deprecated
    */
   capacity(
     query: FlowCapacityParams | null | undefined = {},
@@ -137,13 +161,18 @@ export class Flows extends APIResource {
   }
 
   /**
-   * Create a copy of an existing flow, including its actions and settings. The
-   * optional body can override the new flow's `name` and target `deviceIds`. Returns
-   * 404 if the source flow does not exist.
+   * Create a copy of an existing flow, including its actions and settings. The copy
+   * gets its own copy of the trigger (same activation, schedule, timezone, event
+   * type, conditions, payload schema and payload) with a new trigger id, so editing
+   * one flow's trigger never changes the other. The optional body can override the
+   * new flow's `name` and target `deviceIds`. Returns 404 if the source flow does
+   * not exist.
    *
    * Supports an optional `Idempotency-Key` header (1-255 printable ASCII
    * characters). Replays with the same key and an identical body return the original
    * 201; a changed body under the same key returns 422 `idempotency_key_reused`.
+   *
+   * @deprecated
    */
   clone(
     flowID: string,
@@ -162,6 +191,8 @@ export class Flows extends APIResource {
    * verification. For the verified path used by agent deploys, call POST
    * /flows/{flowId}/verify then POST /flows/{flowId}/activate; activation requires a
    * successful verification of the current graph.
+   *
+   * @deprecated
    */
   createFromDocument(
     body: FlowCreateFromDocumentParams | null | undefined = {},
@@ -176,6 +207,8 @@ export class Flows extends APIResource {
    * first direct OneDrive/Google Drive upload step if any) plus, per destination,
    * whether the flow owner has an active connection. Returns 404 if the flow does
    * not exist.
+   *
+   * @deprecated
    */
   deliveryOptions(flowID: string, options?: RequestOptions): APIPromise<FlowDeliveryOptionsResponse> {
     return this._client.get(path`/flows/${flowID}/delivery-options`, options);
@@ -184,6 +217,8 @@ export class Flows extends APIResource {
   /**
    * The optional agent_routine profile lists only agent-eligible steps. This is
    * authoring guidance; backend validation remains authoritative.
+   *
+   * @deprecated
    */
   documentSchema(
     query: FlowDocumentSchemaParams | null | undefined = {},
@@ -196,18 +231,25 @@ export class Flows extends APIResource {
    * Simulate this flow firing without storing events, enqueuing jobs, or consuming
    * cooldown/rate-limit slots.
    *
+   * Checks referenced Serverless Functions for owner access and version usability. A
+   * missing or not-ready function makes validation invalid and the manual test not
+   * ready. A transient function-check dependency failure returns 503
+   * service_unavailable.
+   *
    * Works for every trigger activation type:
    *
    * - `event`: validates the payload against the event catalog schema and evaluates
    *   the trigger conditions.
    * - `custom`: validates the payload against the custom payload schema (conditions
    *   do not apply).
-   * - `schedule`: validates the stored trigger payload and its step references, and
-   *   reports the next fire time; request payload overrides are ignored.
+   * - `schedule`: overlays request payload fields onto stored trigger inputs,
+   *   validates the result and its step references, and reports the next fire time.
    *
    * The response reports `wouldFire` — whether the flow would actually run right now
    * — alongside the gates that decide it (enabled, device attached, blocked,
    * cooldown). `rateLimited` is informational and is not folded into `wouldFire`.
+   *
+   * @deprecated
    */
   dryRun(
     flowID: string,
@@ -219,6 +261,8 @@ export class Flows extends APIResource {
 
   /**
    * List self-healing repair episodes
+   *
+   * @deprecated
    */
   listRepairs(flowID: string, options?: RequestOptions): APIPromise<FlowListRepairsResponse> {
     return this._client.get(path`/flows/${flowID}/repairs`, options);
@@ -236,6 +280,8 @@ export class Flows extends APIResource {
    * agent deploys, call POST /flows/{flowId}/verify then POST
    * /flows/{flowId}/activate; activation requires a successful verification of the
    * current graph.
+   *
+   * @deprecated
    */
   replaceDocument(
     flowID: string,
@@ -249,6 +295,8 @@ export class Flows extends APIResource {
    * Returns the canonical routine document, including delivery, recording, health,
    * cooldown, owner wake and scheduled inputs. Unsupported stored behavior returns
    * document_unsupported with JSON Pointer paths.
+   *
+   * @deprecated
    */
   retrieveDocument(flowID: string, options?: RequestOptions): APIPromise<FlowRetrieveDocumentResponse> {
     return this._client.get(path`/flows/${flowID}/document`, options);
@@ -256,6 +304,8 @@ export class Flows extends APIResource {
 
   /**
    * Get a self-healing repair episode
+   *
+   * @deprecated
    */
   retrieveRepair(
     episodeID: string,
@@ -276,6 +326,8 @@ export class Flows extends APIResource {
    * second run. Replays with the same key and an identical body return the original
    * status and the original `executionIds`; a changed body under the same key
    * returns 422 `idempotency_key_reused`.
+   *
+   * @deprecated
    */
   run(
     flowID: string,
@@ -287,6 +339,8 @@ export class Flows extends APIResource {
 
   /**
    * Get flow template context
+   *
+   * @deprecated
    */
   templateContext(
     query: FlowTemplateContextParams | null | undefined = {},
@@ -296,8 +350,11 @@ export class Flows extends APIResource {
   }
 
   /**
-   * Clear a flow's blocked status after fixing the underlying issue. Idempotent —
-   * safe to call on already-healthy flows.
+   * Clear a flow's blocked status after fixing the underlying issue. Idempotent: a
+   * non-blocked flow is returned unchanged, preserving failure evidence and
+   * timestamps without function or device preflight.
+   *
+   * @deprecated
    */
   unblock(flowID: string, options?: RequestOptions): APIPromise<FlowUnblockResponse> {
     return this._client.post(path`/flows/${flowID}/unblock`, options);
@@ -305,6 +362,8 @@ export class Flows extends APIResource {
 
   /**
    * Validate a flow
+   *
+   * @deprecated
    */
   validate(body: FlowValidateParams, options?: RequestOptions): APIPromise<FlowValidateResponse> {
     return this._client.post('/flows/validate', { body, ...options });
@@ -314,6 +373,8 @@ export class Flows extends APIResource {
    * Validates graph, settings and scheduled inputs without writing. Disconnected
    * delivery destinations produce warnings; create and replace enforce the existing
    * delivery connection checks.
+   *
+   * @deprecated
    */
   validateDocument(
     body: FlowValidateDocumentParams | null | undefined = {},
@@ -342,8 +403,10 @@ export class Flows extends APIResource {
    * - `event`: validates the payload against the event catalog schema and evaluates
    *   the trigger conditions; a failing gate returns 409 `conditions_not_met` with
    *   the dry-run report.
-   * - `schedule`: uses the stored trigger payload as event.payload; request payload
-   *   overrides are ignored.
+   * - `schedule`: overlays request payload fields onto stored trigger inputs as
+   *   event.payload for this run only.
+   *
+   * @deprecated
    */
   verify(flowID: string, body: FlowVerifyParams, options?: RequestOptions): APIPromise<FlowVerifyResponse> {
     return this._client.post(path`/flows/${flowID}/verify`, { body, ...options });
@@ -364,6 +427,13 @@ export namespace FlowCreateResponse {
 
     blockedAt: string | null;
 
+    /**
+     * Why the routine is blocked: phones (every phone is unavailable; it unblocks when
+     * one returns), failures (repeated script failures) or config (invalid
+     * configuration). Null when not blocked, and for blocks that predate this field.
+     */
+    blockSource: 'phones' | 'failures' | 'config' | null;
+
     consecutiveFailures: number;
 
     cooldownScope: 'flow' | 'device';
@@ -377,6 +447,14 @@ export namespace FlowCreateResponse {
     delivery: Data.Delivery | null;
 
     description: string | null;
+
+    /**
+     * The phones of this routine that cannot run it right now, one entry each; empty
+     * when every phone is fine. Runs skip these phones and the routine blocks only
+     * when none of its phones is left. A phone returns by itself once it is fine
+     * again. Empty while health monitoring is off.
+     */
+    deviceHealth: Array<Data.DeviceHealth>;
 
     deviceIds: Array<string>;
 
@@ -447,11 +525,8 @@ export namespace FlowCreateResponse {
     status: 'healthy' | 'failing' | 'blocked';
 
     /**
-     * Template-resolver semantics this flow runs under. 1 = legacy
-     * (missing/forbidden/null all resolve to ''). 2 = typed (missing/forbidden throw,
-     * a whole-token null stays JSON null). 3 = typed, key-based (steps are addressed
-     * as {{steps.<key>...}} instead of by name; trigger.payload is not available).
-     * Existing flows stay 1; new flows default to the current version.
+     * Always 3: steps are addressed as {{steps.KEY...}}; trigger.payload is not
+     * available.
      */
     templateResolutionVersion: number;
 
@@ -496,6 +571,23 @@ export namespace FlowCreateResponse {
       }
     }
 
+    export interface DeviceHealth {
+      deviceId: string;
+
+      /**
+       * device_not_found: the phone no longer exists; permission_denied: it no longer
+       * belongs to the owner; device_terminated: it was terminated.
+       */
+      reason: 'device_not_found' | 'permission_denied' | 'device_terminated';
+
+      /**
+       * Start of the current unavailable episode; repeated failures keep it.
+       */
+      since: string | null;
+
+      status: 'unavailable';
+    }
+
     export interface RecordingPolicy {
       mode: 'off' | 'flow' | 'selected_steps';
     }
@@ -516,6 +608,15 @@ export namespace FlowRetrieveResponse {
 
     blockedAt: string | null;
 
+    /**
+     * Why the routine is blocked: phones (every phone is unavailable; it unblocks when
+     * one returns), failures (repeated script failures) or config (invalid
+     * configuration). Null when not blocked, and for blocks that predate this field.
+     */
+    blockSource: 'phones' | 'failures' | 'config' | null;
+
+    capabilities: Data.Capabilities;
+
     consecutiveFailures: number;
 
     cooldownScope: 'flow' | 'device';
@@ -529,6 +630,14 @@ export namespace FlowRetrieveResponse {
     delivery: Data.Delivery | null;
 
     description: string | null;
+
+    /**
+     * The phones of this routine that cannot run it right now, one entry each; empty
+     * when every phone is fine. Runs skip these phones and the routine blocks only
+     * when none of its phones is left. A phone returns by itself once it is fine
+     * again. Empty while health monitoring is off.
+     */
+    deviceHealth: Array<Data.DeviceHealth>;
 
     deviceIds: Array<string>;
 
@@ -601,11 +710,8 @@ export namespace FlowRetrieveResponse {
     status: 'healthy' | 'failing' | 'blocked';
 
     /**
-     * Template-resolver semantics this flow runs under. 1 = legacy
-     * (missing/forbidden/null all resolve to ''). 2 = typed (missing/forbidden throw,
-     * a whole-token null stays JSON null). 3 = typed, key-based (steps are addressed
-     * as {{steps.<key>...}} instead of by name; trigger.payload is not available).
-     * Existing flows stay 1; new flows default to the current version.
+     * Always 3: steps are addressed as {{steps.KEY...}}; trigger.payload is not
+     * available.
      */
     templateResolutionVersion: number;
 
@@ -620,6 +726,47 @@ export namespace FlowRetrieveResponse {
   }
 
   export namespace Data {
+    export interface Capabilities {
+      run: Capabilities.Run;
+
+      schedule: Capabilities.Schedule;
+    }
+
+    export namespace Capabilities {
+      export interface Run {
+        /**
+         * Reasons Run now would not start a run, in the order the operation checks them;
+         * empty when ready.
+         */
+        blockers: Array<Run.Blocker>;
+
+        ready: boolean;
+      }
+
+      export namespace Run {
+        export interface Blocker {
+          code:
+            'flow_blocked' | 'flow_has_no_steps' | 'flow_disabled' | 'device_required' | 'device_unavailable';
+        }
+      }
+
+      export interface Schedule {
+        /**
+         * Reasons scheduling a run is refused; empty when ready. A disabled routine can
+         * still be scheduled.
+         */
+        blockers: Array<Schedule.Blocker>;
+
+        ready: boolean;
+      }
+
+      export namespace Schedule {
+        export interface Blocker {
+          code: 'flow_blocked' | 'flow_has_no_steps' | 'scheduled_run_limit_reached';
+        }
+      }
+    }
+
     export interface Delivery {
       destination: 'mobilerun' | 'one_drive' | 'google_drive';
 
@@ -648,6 +795,23 @@ export namespace FlowRetrieveResponse {
       export interface Recording {
         filename: string;
       }
+    }
+
+    export interface DeviceHealth {
+      deviceId: string;
+
+      /**
+       * device_not_found: the phone no longer exists; permission_denied: it no longer
+       * belongs to the owner; device_terminated: it was terminated.
+       */
+      reason: 'device_not_found' | 'permission_denied' | 'device_terminated';
+
+      /**
+       * Start of the current unavailable episode; repeated failures keep it.
+       */
+      since: string | null;
+
+      status: 'unavailable';
     }
 
     export interface Health {
@@ -712,6 +876,13 @@ export namespace FlowUpdateResponse {
 
     blockedAt: string | null;
 
+    /**
+     * Why the routine is blocked: phones (every phone is unavailable; it unblocks when
+     * one returns), failures (repeated script failures) or config (invalid
+     * configuration). Null when not blocked, and for blocks that predate this field.
+     */
+    blockSource: 'phones' | 'failures' | 'config' | null;
+
     consecutiveFailures: number;
 
     cooldownScope: 'flow' | 'device';
@@ -725,6 +896,14 @@ export namespace FlowUpdateResponse {
     delivery: Data.Delivery | null;
 
     description: string | null;
+
+    /**
+     * The phones of this routine that cannot run it right now, one entry each; empty
+     * when every phone is fine. Runs skip these phones and the routine blocks only
+     * when none of its phones is left. A phone returns by itself once it is fine
+     * again. Empty while health monitoring is off.
+     */
+    deviceHealth: Array<Data.DeviceHealth>;
 
     deviceIds: Array<string>;
 
@@ -795,11 +974,8 @@ export namespace FlowUpdateResponse {
     status: 'healthy' | 'failing' | 'blocked';
 
     /**
-     * Template-resolver semantics this flow runs under. 1 = legacy
-     * (missing/forbidden/null all resolve to ''). 2 = typed (missing/forbidden throw,
-     * a whole-token null stays JSON null). 3 = typed, key-based (steps are addressed
-     * as {{steps.<key>...}} instead of by name; trigger.payload is not available).
-     * Existing flows stay 1; new flows default to the current version.
+     * Always 3: steps are addressed as {{steps.KEY...}}; trigger.payload is not
+     * available.
      */
     templateResolutionVersion: number;
 
@@ -844,6 +1020,23 @@ export namespace FlowUpdateResponse {
       }
     }
 
+    export interface DeviceHealth {
+      deviceId: string;
+
+      /**
+       * device_not_found: the phone no longer exists; permission_denied: it no longer
+       * belongs to the owner; device_terminated: it was terminated.
+       */
+      reason: 'device_not_found' | 'permission_denied' | 'device_terminated';
+
+      /**
+       * Start of the current unavailable episode; repeated failures keep it.
+       */
+      since: string | null;
+
+      status: 'unavailable';
+    }
+
     export interface RecordingPolicy {
       mode: 'off' | 'flow' | 'selected_steps';
     }
@@ -866,6 +1059,15 @@ export namespace FlowListResponse {
 
     blockedAt: string | null;
 
+    /**
+     * Why the routine is blocked: phones (every phone is unavailable; it unblocks when
+     * one returns), failures (repeated script failures) or config (invalid
+     * configuration). Null when not blocked, and for blocks that predate this field.
+     */
+    blockSource: 'phones' | 'failures' | 'config' | null;
+
+    capabilities: Item.Capabilities;
+
     consecutiveFailures: number;
 
     cooldownScope: 'flow' | 'device';
@@ -879,6 +1081,14 @@ export namespace FlowListResponse {
     delivery: Item.Delivery | null;
 
     description: string | null;
+
+    /**
+     * The phones of this routine that cannot run it right now, one entry each; empty
+     * when every phone is fine. Runs skip these phones and the routine blocks only
+     * when none of its phones is left. A phone returns by itself once it is fine
+     * again. Empty while health monitoring is off.
+     */
+    deviceHealth: Array<Item.DeviceHealth>;
 
     deviceIds: Array<string>;
 
@@ -949,11 +1159,8 @@ export namespace FlowListResponse {
     status: 'healthy' | 'failing' | 'blocked';
 
     /**
-     * Template-resolver semantics this flow runs under. 1 = legacy
-     * (missing/forbidden/null all resolve to ''). 2 = typed (missing/forbidden throw,
-     * a whole-token null stays JSON null). 3 = typed, key-based (steps are addressed
-     * as {{steps.<key>...}} instead of by name; trigger.payload is not available).
-     * Existing flows stay 1; new flows default to the current version.
+     * Always 3: steps are addressed as {{steps.KEY...}}; trigger.payload is not
+     * available.
      */
     templateResolutionVersion: number;
 
@@ -968,6 +1175,47 @@ export namespace FlowListResponse {
   }
 
   export namespace Item {
+    export interface Capabilities {
+      run: Capabilities.Run;
+
+      schedule: Capabilities.Schedule;
+    }
+
+    export namespace Capabilities {
+      export interface Run {
+        /**
+         * Reasons Run now would not start a run, in the order the operation checks them;
+         * empty when ready.
+         */
+        blockers: Array<Run.Blocker>;
+
+        ready: boolean;
+      }
+
+      export namespace Run {
+        export interface Blocker {
+          code:
+            'flow_blocked' | 'flow_has_no_steps' | 'flow_disabled' | 'device_required' | 'device_unavailable';
+        }
+      }
+
+      export interface Schedule {
+        /**
+         * Reasons scheduling a run is refused; empty when ready. A disabled routine can
+         * still be scheduled.
+         */
+        blockers: Array<Schedule.Blocker>;
+
+        ready: boolean;
+      }
+
+      export namespace Schedule {
+        export interface Blocker {
+          code: 'flow_blocked' | 'flow_has_no_steps' | 'scheduled_run_limit_reached';
+        }
+      }
+    }
+
     export interface Delivery {
       destination: 'mobilerun' | 'one_drive' | 'google_drive';
 
@@ -996,6 +1244,23 @@ export namespace FlowListResponse {
       export interface Recording {
         filename: string;
       }
+    }
+
+    export interface DeviceHealth {
+      deviceId: string;
+
+      /**
+       * device_not_found: the phone no longer exists; permission_denied: it no longer
+       * belongs to the owner; device_terminated: it was terminated.
+       */
+      reason: 'device_not_found' | 'permission_denied' | 'device_terminated';
+
+      /**
+       * Start of the current unavailable episode; repeated failures keep it.
+       */
+      since: string | null;
+
+      status: 'unavailable';
     }
 
     export interface RecordingPolicy {
@@ -1022,6 +1287,13 @@ export namespace FlowActivateResponse {
 
     blockedAt: string | null;
 
+    /**
+     * Why the routine is blocked: phones (every phone is unavailable; it unblocks when
+     * one returns), failures (repeated script failures) or config (invalid
+     * configuration). Null when not blocked, and for blocks that predate this field.
+     */
+    blockSource: 'phones' | 'failures' | 'config' | null;
+
     consecutiveFailures: number;
 
     cooldownScope: 'flow' | 'device';
@@ -1035,6 +1307,14 @@ export namespace FlowActivateResponse {
     delivery: Data.Delivery | null;
 
     description: string | null;
+
+    /**
+     * The phones of this routine that cannot run it right now, one entry each; empty
+     * when every phone is fine. Runs skip these phones and the routine blocks only
+     * when none of its phones is left. A phone returns by itself once it is fine
+     * again. Empty while health monitoring is off.
+     */
+    deviceHealth: Array<Data.DeviceHealth>;
 
     deviceIds: Array<string>;
 
@@ -1105,11 +1385,8 @@ export namespace FlowActivateResponse {
     status: 'healthy' | 'failing' | 'blocked';
 
     /**
-     * Template-resolver semantics this flow runs under. 1 = legacy
-     * (missing/forbidden/null all resolve to ''). 2 = typed (missing/forbidden throw,
-     * a whole-token null stays JSON null). 3 = typed, key-based (steps are addressed
-     * as {{steps.<key>...}} instead of by name; trigger.payload is not available).
-     * Existing flows stay 1; new flows default to the current version.
+     * Always 3: steps are addressed as {{steps.KEY...}}; trigger.payload is not
+     * available.
      */
     templateResolutionVersion: number;
 
@@ -1152,6 +1429,23 @@ export namespace FlowActivateResponse {
       export interface Recording {
         filename: string;
       }
+    }
+
+    export interface DeviceHealth {
+      deviceId: string;
+
+      /**
+       * device_not_found: the phone no longer exists; permission_denied: it no longer
+       * belongs to the owner; device_terminated: it was terminated.
+       */
+      reason: 'device_not_found' | 'permission_denied' | 'device_terminated';
+
+      /**
+       * Start of the current unavailable episode; repeated failures keep it.
+       */
+      since: string | null;
+
+      status: 'unavailable';
     }
 
     export interface RecordingPolicy {
@@ -1171,6 +1465,8 @@ export namespace FlowCapacityResponse {
     remaining: number;
 
     status: 'available' | 'exhausted';
+
+    used: number;
   }
 }
 
@@ -1188,6 +1484,13 @@ export namespace FlowCloneResponse {
 
     blockedAt: string | null;
 
+    /**
+     * Why the routine is blocked: phones (every phone is unavailable; it unblocks when
+     * one returns), failures (repeated script failures) or config (invalid
+     * configuration). Null when not blocked, and for blocks that predate this field.
+     */
+    blockSource: 'phones' | 'failures' | 'config' | null;
+
     consecutiveFailures: number;
 
     cooldownScope: 'flow' | 'device';
@@ -1201,6 +1504,14 @@ export namespace FlowCloneResponse {
     delivery: Data.Delivery | null;
 
     description: string | null;
+
+    /**
+     * The phones of this routine that cannot run it right now, one entry each; empty
+     * when every phone is fine. Runs skip these phones and the routine blocks only
+     * when none of its phones is left. A phone returns by itself once it is fine
+     * again. Empty while health monitoring is off.
+     */
+    deviceHealth: Array<Data.DeviceHealth>;
 
     deviceIds: Array<string>;
 
@@ -1271,11 +1582,8 @@ export namespace FlowCloneResponse {
     status: 'healthy' | 'failing' | 'blocked';
 
     /**
-     * Template-resolver semantics this flow runs under. 1 = legacy
-     * (missing/forbidden/null all resolve to ''). 2 = typed (missing/forbidden throw,
-     * a whole-token null stays JSON null). 3 = typed, key-based (steps are addressed
-     * as {{steps.<key>...}} instead of by name; trigger.payload is not available).
-     * Existing flows stay 1; new flows default to the current version.
+     * Always 3: steps are addressed as {{steps.KEY...}}; trigger.payload is not
+     * available.
      */
     templateResolutionVersion: number;
 
@@ -1318,6 +1626,23 @@ export namespace FlowCloneResponse {
       export interface Recording {
         filename: string;
       }
+    }
+
+    export interface DeviceHealth {
+      deviceId: string;
+
+      /**
+       * device_not_found: the phone no longer exists; permission_denied: it no longer
+       * belongs to the owner; device_terminated: it was terminated.
+       */
+      reason: 'device_not_found' | 'permission_denied' | 'device_terminated';
+
+      /**
+       * Start of the current unavailable episode; repeated failures keep it.
+       */
+      since: string | null;
+
+      status: 'unavailable';
     }
 
     export interface RecordingPolicy {
@@ -1347,6 +1672,13 @@ export namespace FlowCreateFromDocumentResponse {
 
       blockedAt: string | null;
 
+      /**
+       * Why the routine is blocked: phones (every phone is unavailable; it unblocks when
+       * one returns), failures (repeated script failures) or config (invalid
+       * configuration). Null when not blocked, and for blocks that predate this field.
+       */
+      blockSource: 'phones' | 'failures' | 'config' | null;
+
       consecutiveFailures: number;
 
       cooldownScope: 'flow' | 'device';
@@ -1360,6 +1692,14 @@ export namespace FlowCreateFromDocumentResponse {
       delivery: Flow.Delivery | null;
 
       description: string | null;
+
+      /**
+       * The phones of this routine that cannot run it right now, one entry each; empty
+       * when every phone is fine. Runs skip these phones and the routine blocks only
+       * when none of its phones is left. A phone returns by itself once it is fine
+       * again. Empty while health monitoring is off.
+       */
+      deviceHealth: Array<Flow.DeviceHealth>;
 
       deviceIds: Array<string>;
 
@@ -1430,11 +1770,8 @@ export namespace FlowCreateFromDocumentResponse {
       status: 'healthy' | 'failing' | 'blocked';
 
       /**
-       * Template-resolver semantics this flow runs under. 1 = legacy
-       * (missing/forbidden/null all resolve to ''). 2 = typed (missing/forbidden throw,
-       * a whole-token null stays JSON null). 3 = typed, key-based (steps are addressed
-       * as {{steps.<key>...}} instead of by name; trigger.payload is not available).
-       * Existing flows stay 1; new flows default to the current version.
+       * Always 3: steps are addressed as {{steps.KEY...}}; trigger.payload is not
+       * available.
        */
       templateResolutionVersion: number;
 
@@ -1479,6 +1816,23 @@ export namespace FlowCreateFromDocumentResponse {
         }
       }
 
+      export interface DeviceHealth {
+        deviceId: string;
+
+        /**
+         * device_not_found: the phone no longer exists; permission_denied: it no longer
+         * belongs to the owner; device_terminated: it was terminated.
+         */
+        reason: 'device_not_found' | 'permission_denied' | 'device_terminated';
+
+        /**
+         * Start of the current unavailable episode; repeated failures keep it.
+         */
+        since: string | null;
+
+        status: 'unavailable';
+      }
+
       export interface RecordingPolicy {
         mode: 'off' | 'flow' | 'selected_steps';
       }
@@ -1512,11 +1866,57 @@ export namespace FlowDeliveryOptionsResponse {
 
       connectKey: string;
 
+      /**
+       * The folder a rule without one delivers to here, null when the destination needs
+       * none. Render it; do not compute it. Each run saves into
+       * `{folder}/runs/<runId>/`, a batch run into
+       * `{folder}/batches/<batchId>/runs/<runId>/`.
+       */
+      defaultFolder: string | null;
+
+      /**
+       * Formats the destination accepts.
+       */
+      formats: Array<'files' | 'zip'>;
+
       iconUrl: string | null;
+
+      /**
+       * Run artifacts the routine can deliver here. Render these; do not hard-code them.
+       */
+      include: Array<'output' | 'screenshot' | 'recording' | 'log'>;
 
       key: 'mobilerun' | 'one_drive' | 'google_drive';
 
+      /**
+       * Per include kind, the packaging it can be delivered in here. A rule is refused
+       * when its packaging is outside the values of any kind it includes.
+       */
+      kinds: Array<Destination.Kind>;
+
       label: string;
+
+      /**
+       * Retention modes the destination accepts: keep forever, or for a number of days.
+       */
+      retention: Array<'forever' | 'days'>;
+
+      /**
+       * Storage modes accepted here.
+       */
+      storage: Array<'copy' | 'link'>;
+    }
+
+    export namespace Destination {
+      export interface Kind {
+        formats: Array<'files' | 'zip'>;
+
+        kind: 'output' | 'screenshot' | 'recording' | 'log';
+
+        retention: Array<'forever' | 'days'>;
+
+        storage: Array<'copy' | 'link'>;
+      }
     }
 
     export interface DirectUploadStep {
@@ -1540,6 +1940,11 @@ export namespace FlowDryRunResponse {
     activation: 'event' | 'schedule' | 'custom';
 
     conditionsPassed: boolean | null;
+
+    /**
+     * Every reason the flow would not fire right now; empty when wouldFire is true.
+     */
+    fireBlockers: Array<Data.FireBlocker>;
 
     gates: Data.Gates;
 
@@ -1574,14 +1979,7 @@ export namespace FlowDryRunResponse {
       /**
        * @deprecated Deprecated: use uses.
        */
-      service:
-        | 'tasks_api'
-        | 'devices_api'
-        | 'agents_api'
-        | 'webhooks'
-        | 'integrations_api'
-        | 'triggers_api'
-        | 'sandbox_api';
+      service: string;
 
       /**
        * Authored step name; null when this step has no name. Includes hidden executable
@@ -1596,6 +1994,17 @@ export namespace FlowDryRunResponse {
       children?: Array<unknown>;
 
       params?: { [key: string]: unknown };
+    }
+
+    export interface FireBlocker {
+      code:
+        | 'flow_disabled'
+        | 'no_device'
+        | 'flow_blocked'
+        | 'cooldown_active'
+        | 'conditions_not_met'
+        | 'no_next_run'
+        | 'validation';
     }
 
     export interface Gates {
@@ -1669,11 +2078,17 @@ export namespace FlowListRepairsResponse {
   export interface Data {
     id: string;
 
+    agentId: string | null;
+
     agentRunId: string | null;
 
     attempt: number;
 
-    candidateSlug: string;
+    canaryRunId: string | null;
+
+    candidateSlug: string | null;
+
+    candidateVersion: number | null;
 
     chatSessionId: string | null;
 
@@ -1687,19 +2102,31 @@ export namespace FlowListRepairsResponse {
 
     failedStepIndex: number;
 
+    failedVersion: number | null;
+
     finishedAt: string | null;
 
     flowId: string;
 
+    functionId: string | null;
+
     maxAttempts: number;
 
-    originalSlug: string;
+    originalSlug: string | null;
+
+    publicationRevision: number | null;
+
+    publishedVersion: number | null;
 
     sourceExecutionId: string;
 
     startedAt: string | null;
 
     status: 'pending' | 'running' | 'canary' | 'promoting' | 'repaired' | 'failed' | 'escalated';
+
+    targetKind: 'script' | 'function';
+
+    terminal: boolean;
 
     updatedAt: string | null;
 
@@ -1738,6 +2165,13 @@ export namespace FlowReplaceDocumentResponse {
 
       blockedAt: string | null;
 
+      /**
+       * Why the routine is blocked: phones (every phone is unavailable; it unblocks when
+       * one returns), failures (repeated script failures) or config (invalid
+       * configuration). Null when not blocked, and for blocks that predate this field.
+       */
+      blockSource: 'phones' | 'failures' | 'config' | null;
+
       consecutiveFailures: number;
 
       cooldownScope: 'flow' | 'device';
@@ -1751,6 +2185,14 @@ export namespace FlowReplaceDocumentResponse {
       delivery: Flow.Delivery | null;
 
       description: string | null;
+
+      /**
+       * The phones of this routine that cannot run it right now, one entry each; empty
+       * when every phone is fine. Runs skip these phones and the routine blocks only
+       * when none of its phones is left. A phone returns by itself once it is fine
+       * again. Empty while health monitoring is off.
+       */
+      deviceHealth: Array<Flow.DeviceHealth>;
 
       deviceIds: Array<string>;
 
@@ -1821,11 +2263,8 @@ export namespace FlowReplaceDocumentResponse {
       status: 'healthy' | 'failing' | 'blocked';
 
       /**
-       * Template-resolver semantics this flow runs under. 1 = legacy
-       * (missing/forbidden/null all resolve to ''). 2 = typed (missing/forbidden throw,
-       * a whole-token null stays JSON null). 3 = typed, key-based (steps are addressed
-       * as {{steps.<key>...}} instead of by name; trigger.payload is not available).
-       * Existing flows stay 1; new flows default to the current version.
+       * Always 3: steps are addressed as {{steps.KEY...}}; trigger.payload is not
+       * available.
        */
       templateResolutionVersion: number;
 
@@ -1870,6 +2309,23 @@ export namespace FlowReplaceDocumentResponse {
         }
       }
 
+      export interface DeviceHealth {
+        deviceId: string;
+
+        /**
+         * device_not_found: the phone no longer exists; permission_denied: it no longer
+         * belongs to the owner; device_terminated: it was terminated.
+         */
+        reason: 'device_not_found' | 'permission_denied' | 'device_terminated';
+
+        /**
+         * Start of the current unavailable episode; repeated failures keep it.
+         */
+        since: string | null;
+
+        status: 'unavailable';
+      }
+
       export interface RecordingPolicy {
         mode: 'off' | 'flow' | 'selected_steps';
       }
@@ -1889,11 +2345,17 @@ export namespace FlowRetrieveRepairResponse {
   export interface Data {
     id: string;
 
+    agentId: string | null;
+
     agentRunId: string | null;
 
     attempt: number;
 
-    candidateSlug: string;
+    canaryRunId: string | null;
+
+    candidateSlug: string | null;
+
+    candidateVersion: number | null;
 
     chatSessionId: string | null;
 
@@ -1907,21 +2369,33 @@ export namespace FlowRetrieveRepairResponse {
 
     failedStepIndex: number;
 
+    failedVersion: number | null;
+
     finishedAt: string | null;
 
     flowId: string;
 
     flowStatus: 'healthy' | 'failing' | 'blocked';
 
+    functionId: string | null;
+
     maxAttempts: number;
 
-    originalSlug: string;
+    originalSlug: string | null;
+
+    publicationRevision: number | null;
+
+    publishedVersion: number | null;
 
     sourceExecutionId: string;
 
     startedAt: string | null;
 
     status: 'pending' | 'running' | 'canary' | 'promoting' | 'repaired' | 'failed' | 'escalated';
+
+    targetKind: 'script' | 'function';
+
+    terminal: boolean;
 
     updatedAt: string | null;
 
@@ -1954,17 +2428,12 @@ export namespace FlowRunResponse {
     executionIds: Array<string>;
 
     /**
-     * At least one admitted execution failed queue submission. This is an enqueue
-     * error, not a skip. Keyed runs report prepared executions; post-commit submission
-     * failures are recorded on the execution instead.
-     */
-    enqueueFailed?: true;
-
-    /**
      * Why no execution was admitted: device_required means no device and actions are
      * not device-free eligible; flow_disabled means disabled at admission;
-     * flow_unavailable means missing or archived at admission. Blocked flows keep
-     * their existing error response. Manual runs bypass trigger conditions.
+     * flow_unavailable means missing or archived at admission; device_unavailable
+     * means the requested phone is unavailable for the routine (see deviceHealth on
+     * the routine). Blocked flows keep their existing error response. Manual runs
+     * ignore trigger conditions.
      */
     skipped?: Data.Skipped;
   }
@@ -1973,11 +2442,13 @@ export namespace FlowRunResponse {
     /**
      * Why no execution was admitted: device_required means no device and actions are
      * not device-free eligible; flow_disabled means disabled at admission;
-     * flow_unavailable means missing or archived at admission. Blocked flows keep
-     * their existing error response. Manual runs bypass trigger conditions.
+     * flow_unavailable means missing or archived at admission; device_unavailable
+     * means the requested phone is unavailable for the routine (see deviceHealth on
+     * the routine). Blocked flows keep their existing error response. Manual runs
+     * ignore trigger conditions.
      */
     export interface Skipped {
-      reason: 'device_required' | 'flow_disabled' | 'flow_unavailable';
+      reason: 'device_required' | 'flow_disabled' | 'flow_unavailable' | 'device_unavailable';
     }
   }
 }
@@ -2057,6 +2528,13 @@ export namespace FlowUnblockResponse {
 
     blockedAt: string | null;
 
+    /**
+     * Why the routine is blocked: phones (every phone is unavailable; it unblocks when
+     * one returns), failures (repeated script failures) or config (invalid
+     * configuration). Null when not blocked, and for blocks that predate this field.
+     */
+    blockSource: 'phones' | 'failures' | 'config' | null;
+
     consecutiveFailures: number;
 
     cooldownScope: 'flow' | 'device';
@@ -2070,6 +2548,14 @@ export namespace FlowUnblockResponse {
     delivery: Data.Delivery | null;
 
     description: string | null;
+
+    /**
+     * The phones of this routine that cannot run it right now, one entry each; empty
+     * when every phone is fine. Runs skip these phones and the routine blocks only
+     * when none of its phones is left. A phone returns by itself once it is fine
+     * again. Empty while health monitoring is off.
+     */
+    deviceHealth: Array<Data.DeviceHealth>;
 
     deviceIds: Array<string>;
 
@@ -2140,11 +2626,8 @@ export namespace FlowUnblockResponse {
     status: 'healthy' | 'failing' | 'blocked';
 
     /**
-     * Template-resolver semantics this flow runs under. 1 = legacy
-     * (missing/forbidden/null all resolve to ''). 2 = typed (missing/forbidden throw,
-     * a whole-token null stays JSON null). 3 = typed, key-based (steps are addressed
-     * as {{steps.<key>...}} instead of by name; trigger.payload is not available).
-     * Existing flows stay 1; new flows default to the current version.
+     * Always 3: steps are addressed as {{steps.KEY...}}; trigger.payload is not
+     * available.
      */
     templateResolutionVersion: number;
 
@@ -2187,6 +2670,23 @@ export namespace FlowUnblockResponse {
       export interface Recording {
         filename: string;
       }
+    }
+
+    export interface DeviceHealth {
+      deviceId: string;
+
+      /**
+       * device_not_found: the phone no longer exists; permission_denied: it no longer
+       * belongs to the owner; device_terminated: it was terminated.
+       */
+      reason: 'device_not_found' | 'permission_denied' | 'device_terminated';
+
+      /**
+       * Start of the current unavailable episode; repeated failures keep it.
+       */
+      since: string | null;
+
+      status: 'unavailable';
     }
 
     export interface RecordingPolicy {
@@ -2323,8 +2823,6 @@ export namespace FlowVerifyResponse {
 export interface FlowCreateParams {
   name: string;
 
-  triggerId: string;
-
   actions?: Array<FlowCreateParams.Action>;
 
   cooldownScope?: 'flow' | 'device';
@@ -2365,6 +2863,17 @@ export interface FlowCreateParams {
   selfHealingEnabled?: boolean;
 
   selfHealingMaxAttempts?: number;
+
+  /**
+   * Trigger created together with the flow in one transaction. Send either
+   * `triggerId` or `trigger`.
+   */
+  trigger?: FlowCreateParams.Trigger;
+
+  /**
+   * Existing trigger to bind. Public create takes either `triggerId` or `trigger`.
+   */
+  triggerId?: string;
 }
 
 export namespace FlowCreateParams {
@@ -2461,9 +2970,89 @@ export namespace FlowCreateParams {
   export interface RecordingPolicy {
     mode: 'off' | 'flow' | 'selected_steps';
   }
+
+  /**
+   * Trigger created together with the flow in one transaction. Send either
+   * `triggerId` or `trigger`.
+   */
+  export interface Trigger {
+    activation: 'event' | 'schedule' | 'custom';
+
+    name: string;
+
+    conditions?: Trigger.Conditions;
+
+    /**
+     * Optional JSON Schema for validating payloads for custom or schedule triggers
+     */
+    customPayloadSchema?: { [key: string]: unknown };
+
+    description?: string;
+
+    eventType?: string;
+
+    /**
+     * Stored input values for schedule triggers (maximum 1 MiB of JSON). Requires
+     * customPayloadSchema; available as event.payload on every run.
+     */
+    payload?: { [key: string]: unknown };
+
+    scheduleRule?: Trigger.ScheduleRule;
+
+    timezone?: string;
+  }
+
+  export namespace Trigger {
+    export interface Conditions {
+      all?: Array<unknown>;
+
+      any?: Array<unknown>;
+    }
+
+    export interface ScheduleRule {
+      type: 'once' | 'cron' | 'recurring';
+
+      /**
+       * ISO 8601 datetime (for type=once)
+       */
+      dateTime?: string;
+
+      /**
+       * Cron expression (for type=cron)
+       */
+      expression?: string;
+
+      /**
+       * Optional per-occurrence random window around the nominal schedule time
+       */
+      jitter?: ScheduleRule.Jitter;
+
+      /**
+       * RRULE string (for type=recurring)
+       */
+      rrule?: string;
+    }
+
+    export namespace ScheduleRule {
+      /**
+       * Optional per-occurrence random window around the nominal schedule time
+       */
+      export interface Jitter {
+        afterMinutes?: number;
+
+        beforeMinutes?: number;
+      }
+    }
+  }
 }
 
 export interface FlowUpdateParams {
+  /**
+   * Replaces the whole step list in the same transaction (same rules as PUT
+   * /flows/{flowId}/actions). Omit to leave the steps untouched.
+   */
+  actions?: Array<FlowUpdateParams.Action>;
+
   cooldownScope?: 'flow' | 'device';
 
   cooldownSeconds?: number | null;
@@ -2510,10 +3099,77 @@ export interface FlowUpdateParams {
 
   selfHealingMaxAttempts?: number;
 
+  /**
+   * Trigger edits applied in the same transaction as the flow fields and `actions`.
+   * Same rules as PATCH /triggers/{triggerId}. A trigger shared with another routine
+   * is copied for this routine first. Mutually exclusive with `triggerId`.
+   */
+  trigger?: FlowUpdateParams.Trigger;
+
   triggerId?: string;
 }
 
 export namespace FlowUpdateParams {
+  export interface Action {
+    actionId: string;
+
+    position: number;
+
+    children?: Array<Action.Child>;
+
+    continueOnError?: boolean;
+
+    /**
+     * Stable identifier used by template resolution v2+ to address this step as
+     * {{key.field}}. Omitted keys are derived from the step name whenever a flow is
+     * created. For template resolution v3, replacing an existing flow's full action
+     * tree requires every step to carry an explicit key — a missing key is rejected
+     * there, not derived, so a name change can never silently move a step's key.
+     */
+    key?: string;
+
+    nameOverride?: string;
+
+    overrides?: Action.Overrides | null;
+
+    recordingEnabled?: boolean;
+  }
+
+  export namespace Action {
+    export interface Child {
+      actionId: string;
+
+      position: number;
+
+      continueOnError?: boolean;
+
+      /**
+       * Stable identifier used by template resolution v2+ to address this step as
+       * {{key.field}}. Omitted keys are derived from the step name whenever a flow is
+       * created. For template resolution v3, replacing an existing flow's full action
+       * tree requires every step to carry an explicit key — a missing key is rejected
+       * there, not derived, so a name change can never silently move a step's key.
+       */
+      key?: string;
+
+      nameOverride?: string;
+
+      overrides?: Child.Overrides | null;
+
+      recordingEnabled?: boolean;
+    }
+
+    export namespace Child {
+      export interface Overrides {
+        params?: { [key: string]: unknown };
+      }
+    }
+
+    export interface Overrides {
+      params?: { [key: string]: unknown };
+    }
+  }
+
   export interface Delivery {
     destination: 'mobilerun' | 'one_drive' | 'google_drive';
 
@@ -2547,14 +3203,89 @@ export namespace FlowUpdateParams {
   export interface RecordingPolicy {
     mode: 'off' | 'flow' | 'selected_steps';
   }
+
+  /**
+   * Trigger edits applied in the same transaction as the flow fields and `actions`.
+   * Same rules as PATCH /triggers/{triggerId}. A trigger shared with another routine
+   * is copied for this routine first. Mutually exclusive with `triggerId`.
+   */
+  export interface Trigger {
+    activation?: 'event' | 'schedule' | 'custom';
+
+    conditions?: Trigger.Conditions | null;
+
+    /**
+     * Optional JSON Schema for validating payloads for custom or schedule triggers
+     */
+    customPayloadSchema?: { [key: string]: unknown } | null;
+
+    description?: string;
+
+    eventType?: string;
+
+    name?: string;
+
+    /**
+     * Stored schedule input values (maximum 1 MiB of JSON); null clears them. Requires
+     * customPayloadSchema.
+     */
+    payload?: { [key: string]: unknown } | null;
+
+    scheduleRule?: Trigger.ScheduleRule | null;
+
+    timezone?: string | null;
+  }
+
+  export namespace Trigger {
+    export interface Conditions {
+      all?: Array<unknown>;
+
+      any?: Array<unknown>;
+    }
+
+    export interface ScheduleRule {
+      type: 'once' | 'cron' | 'recurring';
+
+      /**
+       * ISO 8601 datetime (for type=once)
+       */
+      dateTime?: string;
+
+      /**
+       * Cron expression (for type=cron)
+       */
+      expression?: string;
+
+      /**
+       * Optional per-occurrence random window around the nominal schedule time
+       */
+      jitter?: ScheduleRule.Jitter;
+
+      /**
+       * RRULE string (for type=recurring)
+       */
+      rrule?: string;
+    }
+
+    export namespace ScheduleRule {
+      /**
+       * Optional per-occurrence random window around the nominal schedule time
+       */
+      export interface Jitter {
+        afterMinutes?: number;
+
+        beforeMinutes?: number;
+      }
+    }
+  }
 }
 
 export interface FlowListParams {
   /**
-   * Agent bucket UUID or unassigned. Omit on list to include every bucket; omit on
-   * capacity for unassigned.
+   * Only include flows in these agent buckets (agent UUIDs or unassigned).
+   * Comma-separated, at most 100.
    */
-  agentId?: (string & {}) | 'unassigned';
+  agentId?: Array<(string & {}) | 'unassigned'>;
 
   createdBy?: string;
 
@@ -2635,6 +3366,10 @@ export interface FlowRunParams {
    */
   captureScreenshots?: boolean;
 
+  /**
+   * For schedule flows, payload fields override stored inputs for this run only.
+   * Other stored fields are kept.
+   */
   payload?: { [key: string]: unknown };
 }
 
@@ -2925,6 +3660,8 @@ export declare namespace FlowValidateParams {
        */
       deliverable?: 'none' | 'file' | 'chat' | 'integration';
 
+      executionTarget?: Contract.ExecutionTarget;
+
       /**
        * Ignored with agent_routine; derived from the action graph.
        */
@@ -2958,6 +3695,30 @@ export declare namespace FlowValidateParams {
     }
 
     export namespace Contract {
+      export interface ExecutionTarget {
+        apiKey: ExecutionTarget.Full | ExecutionTarget.Permissions;
+
+        functionId: string;
+
+        kind: 'function';
+
+        manifestSha256: string;
+
+        sha256: string;
+
+        version: number;
+      }
+
+      export namespace ExecutionTarget {
+        export interface Full {
+          full: true;
+        }
+
+        export interface Permissions {
+          permissions: { [key: string]: Array<string> };
+        }
+      }
+
       export interface Meta {
         flow: Meta.Flow;
 

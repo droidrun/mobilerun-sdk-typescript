@@ -1,7 +1,7 @@
 import type { FunctionRetrieveResponse } from '@mobilerun/sdk/resources/compute/functions';
 import type { RunRetrieveResponse } from '@mobilerun/sdk/resources/compute/runs';
 import type { SandboxRetrieveResponse } from '@mobilerun/sdk/resources/compute/sandboxes';
-import type { ScheduledRunCreateResponse } from '@mobilerun/sdk/resources/workflows/flows/scheduled-runs';
+import type { ScheduledRunCreateResponse } from '@mobilerun/sdk/resources/routines/scheduled-runs';
 import type { RoutineFileListResponse } from '@mobilerun/sdk/resources/routine-files';
 import { createServer, Server } from 'node:http';
 import { AddressInfo } from 'node:net';
@@ -14,7 +14,6 @@ import {
   ComputeFunction,
   Run,
   Sandbox,
-  ScheduledRun,
   RoutineFile,
   WaitTimeoutError,
   BadRequestError,
@@ -37,6 +36,10 @@ const version = {
   outputKind: 'value',
   manifest: { hosts: [], credentials: [], scopes: [] },
   sha256: '0000000000000000000000000000000000000000000000000000000000000000',
+  contractSha256: null,
+  file: null,
+  manifestSha256: '0000000000000000000000000000000000000000000000000000000000000000',
+  requires: null,
   sizeBytes: 12,
   runtimeVersion: 'r1',
   createdAt: '2026-11-23T00:00:00Z',
@@ -56,6 +59,10 @@ const fn = {
     outputKind: 'value',
     manifest: { hosts: [], credentials: [], scopes: [] },
     sha256: '0000000000000000000000000000000000000000000000000000000000000000',
+    contractSha256: null,
+    file: null,
+    manifestSha256: '0000000000000000000000000000000000000000000000000000000000000000',
+    requires: null,
     sizeBytes: 12,
     runtimeVersion: 'r1',
     createdAt: '2026-11-23T00:00:00Z',
@@ -82,6 +89,10 @@ const running = {
   stdout: '',
   stderr: '',
   truncated: false,
+  artifacts: [],
+  deviceId: null,
+  logFile: null,
+  marketplace: false,
 } satisfies RunRetrieveResponse['data'];
 const done = {
   id: 'run-1',
@@ -100,6 +111,10 @@ const done = {
   stdout: '',
   stderr: '',
   truncated: false,
+  artifacts: [],
+  deviceId: null,
+  logFile: null,
+  marketplace: false,
 } satisfies RunRetrieveResponse['data'];
 const sandbox = {
   id: 'box-1',
@@ -139,6 +154,7 @@ const file = {
   flowDeleted: false,
   executionId: 'exec-1',
   createdAt: null,
+  file: null,
 } satisfies RoutineFileListResponse['items'][number];
 const pagination = { page: 1, pages: 1, hasNext: false, pageSize: 1, total: 1 };
 const bytes = new Uint8Array([0, 255, 128, 10]);
@@ -349,39 +365,34 @@ test('only create-owned sandbox handles dispose', async () => {
   expect(t.requests.map((r) => r.init.method)).toEqual(['POST', 'GET', 'GET', 'DELETE']);
 });
 
-test('scheduled example and from-ID cancellation preserve both bound IDs', async () => {
+test('scheduled example creates, lists and cancels through the raw routines API', async () => {
   const t = transport([
     json({ data: schedule }),
     json({ items: [schedule], pagination }),
     json({ data: { ...schedule, status: 'cancelled' } }),
     json({ items: [{ ...schedule, status: 'cancelled' }], pagination }),
-    json({ data: { ...schedule, status: 'cancelled' } }),
   ]);
-  expect(await scheduledRuns(t.sdk, 'flow-1')).toBeInstanceOf(ScheduledRun);
-  const handle = t.sdk.workflows.flows.fromId('flow-1').scheduledRuns.fromId('schedule-1');
-  await handle.cancel({ body: { flowId: 'wrong', scheduledRunId: 'wrong' } });
-  expect(handle).not.toHaveProperty('refresh');
-  expect(t.sdk.workflows.flows.fromId('flow-1').scheduledRuns).not.toHaveProperty('get');
-  expect(t.requests[4]?.url.pathname).toBe('/v1/flows/flow-1/scheduled-runs/schedule-1/cancel');
+  const item = await scheduledRuns(t.sdk, 'flow-1');
+  expect(item.status).toBe('cancelled');
+  expect(t.requests.map((r) => r.url.pathname)).toEqual([
+    '/v1/routines/flow-1/scheduled-runs',
+    '/v1/routines/flow-1/scheduled-runs',
+    '/v1/routines/flow-1/scheduled-runs/schedule-1/cancel',
+    '/v1/routines/flow-1/scheduled-runs',
+  ]);
 });
 
-test.each(['scheduled', 'files'])('%s root pages retain filters and snapshot fields', async (resource) => {
-  const item = resource === 'files' ? file : schedule;
+test('files root pages retain filters and snapshot fields', async () => {
   const t = transport([
-    json({ items: [item], pagination: { ...pagination, pages: 2, hasNext: true } }),
-    json({ items: [item], pagination: { ...pagination, page: 2, pages: 2 } }),
+    json({ items: [file], pagination: { ...pagination, pages: 2, hasNext: true } }),
+    json({ items: [file], pagination: { ...pagination, page: 2, pages: 2 } }),
   ]);
-  const page =
-    resource === 'files' ?
-      await t.sdk.routineFiles.list({ executionId: 'exec-1', pageSize: 1 })
-    : await t.sdk.workflows.flows.fromId('flow-1').scheduledRuns.list({ status: 'all', pageSize: 1 });
+  const page = await t.sdk.routineFiles.list({ executionId: 'exec-1', pageSize: 1 });
   const second = await page.getNextPage();
-  expect(second.items[0]).toBeInstanceOf(resource === 'files' ? RoutineFile : ScheduledRun);
+  expect(second.items[0]).toBeInstanceOf(RoutineFile);
   expect(t.requests.map((r) => r.url.searchParams.get('page'))).toEqual(['1', '2']);
-  expect(t.requests[1]?.url.searchParams.get(resource === 'files' ? 'executionId' : 'status')).toBe(
-    resource === 'files' ? 'exec-1' : 'all',
-  );
-  expect(page.items[0]?.info).toEqual(item);
+  expect(t.requests[1]?.url.searchParams.get('executionId')).toBe('exec-1');
+  expect(page.items[0]?.info).toEqual(file);
 });
 
 test('routine file deletes stay on their intended surfaces', async () => {
