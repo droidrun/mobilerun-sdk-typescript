@@ -70,14 +70,16 @@ export class Apps extends APIResource {
    * `Idempotent-Replayed: true`, and never creates a second version. An
    * Idempotency-Key is honoured for 7 days; after that it behaves like a fresh
    * request. A replay whose version was deleted is a 404; a replay whose version
-   * already left the queued state is a 409 `idempotency_key_consumed`; a replay that
-   * cannot get the version lock within 5 s is a 409
+   * already left the queued state is a 409 `idempotency_key_consumed`; a request for
+   * a version code that is already available is a 409 and leaves that version
+   * unchanged; a replay that cannot get the version lock within 5 s is a 409
    * `idempotency_request_in_progress`. Every response produced by a replay,
    * including those 404/409 errors, carries `Idempotent-Replayed: true`. A same-key
    * request still in flight after a 5 s wait is a 409
-   * `idempotency_request_in_progress` (retry after `Retry-After`). If signing fails,
-   * nothing is persisted (with or without a key) and the same request, key included,
-   * can be retried.
+   * `idempotency_request_in_progress` (retry after `Retry-After`). With Files
+   * enabled, every member requires measured sizeBytes (400 if missing). Returns
+   * canonical uploads; legacy mints return r2UploadUrls. Files identities persist
+   * across target failures so the same key can resume the same members.
    *
    * @example
    * ```ts
@@ -120,7 +122,8 @@ export class Apps extends APIResource {
   }
 
   /**
-   * Sets the app status to failed.
+   * Sets a queued app version to failed. Already-failed versions return success; any
+   * other status (for example available) is a 409 and stays unchanged.
    *
    * @example
    * ```ts
@@ -156,6 +159,8 @@ export interface AppRetrieveResponse {
 export namespace AppRetrieveResponse {
   export interface Data {
     id: string;
+
+    appStoreId: number | null;
 
     bundleId: string;
 
@@ -197,7 +202,268 @@ export namespace AppListResponse {
   export interface Item {
     id: string;
 
+    appStoreId: number | null;
+
     bundleId: string;
+
+    /**
+     * ISO 3166-1 alpha-2 codes of every country in which this app has an installable
+     * build visible to you, sorted.
+     */
+    countries: Array<
+      | 'AF'
+      | 'AL'
+      | 'DZ'
+      | 'AS'
+      | 'AD'
+      | 'AO'
+      | 'AI'
+      | 'AQ'
+      | 'AG'
+      | 'AR'
+      | 'AM'
+      | 'AW'
+      | 'AP'
+      | 'AU'
+      | 'AT'
+      | 'AZ'
+      | 'BS'
+      | 'BH'
+      | 'BD'
+      | 'BB'
+      | 'BY'
+      | 'BE'
+      | 'BZ'
+      | 'BJ'
+      | 'BM'
+      | 'BT'
+      | 'BO'
+      | 'BQ'
+      | 'BA'
+      | 'BW'
+      | 'BV'
+      | 'BR'
+      | 'IO'
+      | 'BN'
+      | 'BG'
+      | 'BF'
+      | 'BI'
+      | 'KH'
+      | 'CM'
+      | 'CA'
+      | 'CV'
+      | 'KY'
+      | 'CF'
+      | 'TD'
+      | 'CL'
+      | 'CN'
+      | 'CX'
+      | 'CC'
+      | 'CO'
+      | 'KM'
+      | 'CG'
+      | 'CD'
+      | 'CK'
+      | 'CR'
+      | 'HR'
+      | 'CU'
+      | 'CW'
+      | 'CY'
+      | 'CZ'
+      | 'CI'
+      | 'DK'
+      | 'DJ'
+      | 'DM'
+      | 'DO'
+      | 'EC'
+      | 'EG'
+      | 'SV'
+      | 'GQ'
+      | 'ER'
+      | 'EE'
+      | 'ET'
+      | 'FK'
+      | 'FO'
+      | 'FJ'
+      | 'FI'
+      | 'FR'
+      | 'GF'
+      | 'PF'
+      | 'TF'
+      | 'GA'
+      | 'GM'
+      | 'GE'
+      | 'DE'
+      | 'GH'
+      | 'GI'
+      | 'GR'
+      | 'GL'
+      | 'GD'
+      | 'GP'
+      | 'GU'
+      | 'GT'
+      | 'GG'
+      | 'GN'
+      | 'GW'
+      | 'GY'
+      | 'HT'
+      | 'HM'
+      | 'VA'
+      | 'HN'
+      | 'HK'
+      | 'HU'
+      | 'IS'
+      | 'IN'
+      | 'ID'
+      | 'IR'
+      | 'IQ'
+      | 'IE'
+      | 'IM'
+      | 'IL'
+      | 'IT'
+      | 'JM'
+      | 'JP'
+      | 'JE'
+      | 'JO'
+      | 'KZ'
+      | 'KE'
+      | 'KI'
+      | 'KR'
+      | 'KW'
+      | 'KG'
+      | 'LA'
+      | 'LV'
+      | 'LB'
+      | 'LS'
+      | 'LR'
+      | 'LY'
+      | 'LI'
+      | 'LT'
+      | 'LU'
+      | 'MO'
+      | 'MG'
+      | 'MW'
+      | 'MY'
+      | 'MV'
+      | 'ML'
+      | 'MT'
+      | 'MH'
+      | 'MQ'
+      | 'MR'
+      | 'MU'
+      | 'YT'
+      | 'MX'
+      | 'FM'
+      | 'MD'
+      | 'MC'
+      | 'MN'
+      | 'ME'
+      | 'MS'
+      | 'MA'
+      | 'MZ'
+      | 'MM'
+      | 'NA'
+      | 'NR'
+      | 'NP'
+      | 'NL'
+      | 'AN'
+      | 'NC'
+      | 'NZ'
+      | 'NI'
+      | 'NE'
+      | 'NG'
+      | 'NU'
+      | 'NF'
+      | 'KP'
+      | 'MK'
+      | 'MP'
+      | 'NO'
+      | 'OM'
+      | 'PK'
+      | 'PW'
+      | 'PS'
+      | 'PA'
+      | 'PG'
+      | 'PY'
+      | 'PE'
+      | 'PH'
+      | 'PN'
+      | 'PL'
+      | 'PT'
+      | 'PR'
+      | 'QA'
+      | 'RE'
+      | 'RO'
+      | 'RU'
+      | 'RW'
+      | 'BL'
+      | 'SH'
+      | 'KN'
+      | 'LC'
+      | 'MF'
+      | 'PM'
+      | 'VC'
+      | 'WS'
+      | 'SM'
+      | 'ST'
+      | 'SA'
+      | 'SN'
+      | 'RS'
+      | 'CS'
+      | 'SC'
+      | 'SL'
+      | 'SG'
+      | 'SX'
+      | 'SK'
+      | 'SI'
+      | 'SB'
+      | 'SO'
+      | 'ZA'
+      | 'GS'
+      | 'SS'
+      | 'ES'
+      | 'LK'
+      | 'SD'
+      | 'SR'
+      | 'SJ'
+      | 'SZ'
+      | 'SE'
+      | 'CH'
+      | 'SY'
+      | 'TW'
+      | 'TJ'
+      | 'TZ'
+      | 'TH'
+      | 'TL'
+      | 'TG'
+      | 'TK'
+      | 'TO'
+      | 'TT'
+      | 'TN'
+      | 'TR'
+      | 'TM'
+      | 'TC'
+      | 'TV'
+      | 'UG'
+      | 'UA'
+      | 'AE'
+      | 'GB'
+      | 'US'
+      | 'UM'
+      | 'UY'
+      | 'UZ'
+      | 'VU'
+      | 'VE'
+      | 'VN'
+      | 'VG'
+      | 'VI'
+      | 'WF'
+      | 'EH'
+      | 'YE'
+      | 'ZM'
+      | 'ZW'
+      | 'AX'
+    >;
 
     createdAt: string | null;
 
@@ -525,14 +791,13 @@ export interface AppCreateSignedUploadURLResponse {
   appId: string;
 
   /**
-   * Pre-signed upload URLs for uploading app files
-   */
-  r2UploadUrls: Array<AppCreateSignedUploadURLResponse.R2UploadURL>;
-
-  /**
    * App version ID
    */
   versionId: string;
+
+  r2UploadUrls?: Array<AppCreateSignedUploadURLResponse.R2UploadURL>;
+
+  uploads?: Array<AppCreateSignedUploadURLResponse.Upload>;
 }
 
 export namespace AppCreateSignedUploadURLResponse {
@@ -540,6 +805,80 @@ export namespace AppCreateSignedUploadURLResponse {
     fileName: string;
 
     r2UploadUrl: string;
+  }
+
+  export interface Upload {
+    file: Upload.File;
+
+    upload: Upload.Upload | null;
+  }
+
+  export namespace Upload {
+    export interface File {
+      id: string;
+
+      /**
+       * What the File is when attached to a run as an artifact; null when it may not be
+       * one. Derived from `purpose`.
+       */
+      artifactKind: 'output' | 'screenshot' | 'recording' | 'log' | null;
+
+      attachedTo: File.AttachedTo | null;
+
+      billed: boolean;
+
+      createdAt: string;
+
+      createdBy: string | null;
+
+      /**
+       * Whether the owner may delete this File through DELETE /files/{id}
+       */
+      deletable: boolean;
+
+      deletedAt: string | null;
+
+      deleteReason: 'expired' | 'user' | 'resource' | 'abandoned' | null;
+
+      expiresAt: string | null;
+
+      filename: string;
+
+      md5: string | null;
+
+      mimeType: string;
+
+      /**
+       * Purpose name, see the purposes list.
+       */
+      purpose: string;
+
+      sizeBytes: number;
+
+      source: 'user' | 'agent' | 'workflow' | 'system';
+
+      status: 'pending' | 'ready' | 'deleting' | 'deleted';
+
+      url: string;
+    }
+
+    export namespace File {
+      export interface AttachedTo {
+        id: string;
+
+        type: string;
+      }
+    }
+
+    export interface Upload {
+      expiresAt: string;
+
+      headers: { [key: string]: string };
+
+      method: 'PUT';
+
+      url: string;
+    }
   }
 }
 
@@ -887,6 +1226,12 @@ export interface AppListParams {
 
   sortBy?: 'createdAt' | 'name';
 
+  /**
+   * Only list apps that have a version of this source (for example `user` for the
+   * apps you uploaded).
+   */
+  source?: 'user' | 'system' | 'portal' | 'store';
+
   status?: 'all' | 'queued' | 'available' | 'failed' | 'pruned';
 }
 
@@ -919,11 +1264,20 @@ export interface AppCreateSignedUploadURLParams {
 
 export namespace AppCreateSignedUploadURLParams {
   export interface File {
-    contentType: 'application/vnd.android.package-archive' | 'application/octet-stream' | 'application/zip';
+    contentType:
+      | 'application/vnd.android.package-archive'
+      | 'application/octet-stream'
+      | 'application/zip'
+      | 'application/x-itunes-ipa';
 
     fileName: string;
 
     sha256?: string;
+
+    /**
+     * Measured member bytes. Required (400) when Files storage is enabled.
+     */
+    sizeBytes?: number;
   }
 }
 
