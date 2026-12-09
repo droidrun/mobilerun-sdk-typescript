@@ -29,7 +29,8 @@ export class Sandboxes extends APIResource {
   }
 
   /**
-   * List sandboxes
+   * Lists active sandboxes by default. Use status=stopped to list retained history;
+   * stopped sandboxes remain readable by ID.
    */
   list(
     query: SandboxListParams | null | undefined = {},

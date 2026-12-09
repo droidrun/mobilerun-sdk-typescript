@@ -47,6 +47,11 @@ export interface FunctionValidation {
 
   outputSchema?: { [key: string]: unknown };
 
+  /**
+   * What the function declares it needs; null for an older runtime.
+   */
+  requires?: FunctionValidation.Requires | null;
+
   runtimeVersion?: string;
 
   valid?: boolean;
@@ -88,6 +93,47 @@ export namespace FunctionValidation {
       hint: string;
     }
   }
+
+  /**
+   * What the function declares it needs; null for an older runtime.
+   */
+  export interface Requires {
+    /**
+     * Package names of the vault credentials the function reads, sorted and unique.
+     */
+    credentials: Array<string>;
+
+    /**
+     * The function needs a device; a run without one is refused.
+     */
+    device: boolean;
+
+    /**
+     * The function uses a mailbox.
+     */
+    mailbox: boolean;
+
+    /**
+     * The function uses a proxy.
+     */
+    proxy: boolean;
+
+    /**
+     * The function starts tasks.
+     */
+    tasks: boolean;
+
+    /**
+     * The function calls the platform AI; usage is billed to the run organization.
+     */
+    ai?: boolean;
+
+    /**
+     * Label of the mailbox the function binds with binding(label=...); absent when it
+     * takes the owner's only mailbox or uses none.
+     */
+    mailboxLabel?: string;
+  }
 }
 
 export interface ValidationCreateResponse {
@@ -114,6 +160,12 @@ export interface ValidationCreateParams {
    * Body param
    */
   manifest?: ValidationCreateParams.Manifest;
+
+  /**
+   * Body param: Runtime to pin the new version to; see GET
+   * /compute/functions/runtimes. Omit it to use the default runtime.
+   */
+  runtimeVersion?: string;
 }
 
 export namespace ValidationCreateParams {

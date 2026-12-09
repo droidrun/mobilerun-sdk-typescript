@@ -10,10 +10,7 @@ const client = new Mobilerun({
 describe('resource flows', () => {
   // Mock server tests are disabled
   test.skip('create: only required params', async () => {
-    const responsePromise = client.workflows.flows.create({
-      name: 'x',
-      triggerId: '182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e',
-    });
+    const responsePromise = client.workflows.flows.create({ name: 'x' });
     const rawResponse = await responsePromise.asResponse();
     expect(rawResponse).toBeInstanceOf(Response);
     const response = await responsePromise;
@@ -27,7 +24,6 @@ describe('resource flows', () => {
   test.skip('create: required and optional params', async () => {
     const response = await client.workflows.flows.create({
       name: 'x',
-      triggerId: '182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e',
       actions: [
         {
           actionId: '182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e',
@@ -71,6 +67,24 @@ describe('resource flows', () => {
       saveSandboxLogs: true,
       selfHealingEnabled: true,
       selfHealingMaxAttempts: 1,
+      trigger: {
+        activation: 'event',
+        name: 'x',
+        conditions: { all: [{}], any: [{}] },
+        customPayloadSchema: { foo: 'bar' },
+        description: 'description',
+        eventType: 'eventType',
+        payload: { foo: 'bar' },
+        scheduleRule: {
+          type: 'once',
+          dateTime: 'dateTime',
+          expression: 'expression',
+          jitter: { afterMinutes: 0, beforeMinutes: 0 },
+          rrule: 'rrule',
+        },
+        timezone: 'timezone',
+      },
+      triggerId: '182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e',
     });
   });
 
@@ -105,6 +119,28 @@ describe('resource flows', () => {
       client.workflows.flows.update(
         '182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e',
         {
+          actions: [
+            {
+              actionId: '182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e',
+              position: 0,
+              children: [
+                {
+                  actionId: '182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e',
+                  position: 0,
+                  continueOnError: true,
+                  key: 'key',
+                  nameOverride: 'x',
+                  overrides: { params: { foo: 'bar' } },
+                  recordingEnabled: true,
+                },
+              ],
+              continueOnError: true,
+              key: 'key',
+              nameOverride: 'x',
+              overrides: { params: { foo: 'bar' } },
+              recordingEnabled: true,
+            },
+          ],
           cooldownScope: 'flow',
           cooldownSeconds: 0,
           delivery: {
@@ -128,6 +164,23 @@ describe('resource flows', () => {
           saveSandboxLogs: true,
           selfHealingEnabled: true,
           selfHealingMaxAttempts: 1,
+          trigger: {
+            activation: 'event',
+            conditions: { all: [{}], any: [{}] },
+            customPayloadSchema: { foo: 'bar' },
+            description: 'description',
+            eventType: 'eventType',
+            name: 'x',
+            payload: { foo: 'bar' },
+            scheduleRule: {
+              type: 'once',
+              dateTime: 'dateTime',
+              expression: 'expression',
+              jitter: { afterMinutes: 0, beforeMinutes: 0 },
+              rrule: 'rrule',
+            },
+            timezone: 'timezone',
+          },
           triggerId: '182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e',
         },
         { path: '/_stainless_unknown_path' },
@@ -153,7 +206,7 @@ describe('resource flows', () => {
     await expect(
       client.workflows.flows.list(
         {
-          agentId: 'unassigned',
+          agentId: ['unassigned'],
           createdBy: '182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e',
           enabled: 'true',
           mine: 'true',

@@ -39,6 +39,7 @@ describe('resource tasks', () => {
       client.tasks.list(
         {
           createdBy: '182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e',
+          deviceId: '182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e',
           mine: true,
           orderBy: 'id',
           orderByDirection: 'asc',
@@ -120,7 +121,6 @@ describe('resource tasks', () => {
       outputSchema: { foo: 'bar' },
       reasoning: true,
       recordingEnabled: true,
-      stealth: true,
       subagentModel: 'subagentModel',
       systemPrompt: 'systemPrompt',
       temperature: 0,
@@ -163,7 +163,6 @@ describe('resource tasks', () => {
       outputSchema: { foo: 'bar' },
       reasoning: true,
       recordingEnabled: true,
-      stealth: true,
       subagentModel: 'subagentModel',
       systemPrompt: 'systemPrompt',
       temperature: 0,
