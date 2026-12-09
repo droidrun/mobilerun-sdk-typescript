@@ -380,12 +380,31 @@ test('scheduled example creates, lists and cancels through the raw routines API'
   ]);
   const item = await scheduledRuns(t.sdk, 'flow-1');
   expect(item.status).toBe('cancelled');
+  expect(t.requests.map((r) => r.init.method)).toEqual(['POST', 'GET', 'POST', 'GET']);
   expect(t.requests.map((r) => r.url.pathname)).toEqual([
     '/v1/routines/flow-1/scheduled-runs',
     '/v1/routines/flow-1/scheduled-runs',
     '/v1/routines/flow-1/scheduled-runs/schedule-1/cancel',
     '/v1/routines/flow-1/scheduled-runs',
   ]);
+  expect(t.requests[3]?.url.searchParams.get('status')).toBe('all');
+});
+
+test('scheduled example finds a schedule that is only on the second page', async () => {
+  const other = { ...schedule, id: 'schedule-0' };
+  const cancelled = { ...schedule, status: 'cancelled' };
+  const t = transport([
+    json({ data: schedule }),
+    json({ items: [other], pagination: { ...pagination, pages: 2, hasNext: true } }),
+    json({ items: [schedule], pagination: { ...pagination, page: 2, pages: 2 } }),
+    json({ data: cancelled }),
+    json({ items: [other], pagination: { ...pagination, pages: 2, hasNext: true } }),
+    json({ items: [cancelled], pagination: { ...pagination, page: 2, pages: 2 } }),
+  ]);
+  expect((await scheduledRuns(t.sdk, 'flow-1')).status).toBe('cancelled');
+  expect(t.requests.map((r) => r.url.searchParams.get('page'))).toEqual([null, '1', '2', null, '1', '2']);
+  expect(t.requests[4]?.url.searchParams.get('status')).toBe('all');
+  expect(t.requests[5]?.url.searchParams.get('status')).toBe('all');
 });
 
 test('files root pages retain filters and snapshot fields', async () => {

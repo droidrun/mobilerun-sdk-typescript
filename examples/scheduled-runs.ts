@@ -1,5 +1,23 @@
 // Schedule then cancel without dispatching a device run. Pass an existing test routine ID.
 import { APIError, MobilerunSDK } from '@mobilerun/sdk';
+import type { ScheduledRunListResponse } from '@mobilerun/sdk/resources/routines/scheduled-runs';
+
+// The raw list is one page per call; walk every page until the API reports no next page.
+async function findSchedule(
+  sdk: MobilerunSDK,
+  flowId: string,
+  match: (item: ScheduledRunListResponse['items'][number]) => boolean,
+  status?: 'scheduled' | 'all',
+) {
+  for (let page = 1; ; page++) {
+    const { items, pagination } = await sdk.api.routines.scheduledRuns.list(flowId, {
+      page,
+      ...(status ? { status } : {}),
+    });
+    const found = items.find(match);
+    if (found || !pagination.hasNext) return found;
+  }
+}
 
 export async function scheduledRuns(sdk: MobilerunSDK, flowId: string) {
   const scheduledRuns = sdk.api.routines.scheduledRuns;
@@ -9,8 +27,9 @@ export async function scheduledRuns(sdk: MobilerunSDK, flowId: string) {
   });
   let failed = false;
   try {
-    const { items } = await scheduledRuns.list(flowId);
-    if (!items.some((item) => item.id === schedule.id)) throw new Error('Schedule missing from list');
+    if (!(await findSchedule(sdk, flowId, (item) => item.id === schedule.id))) {
+      throw new Error('Schedule missing from list');
+    }
   } catch (error) {
     failed = true;
     throw error;
@@ -23,8 +42,12 @@ export async function scheduledRuns(sdk: MobilerunSDK, flowId: string) {
       console.error('Schedule cleanup failed for', schedule.id);
     }
   }
-  const { items } = await scheduledRuns.list(flowId, { status: 'all' });
-  const item = items.find((entry) => entry.id === schedule.id && entry.status === 'cancelled');
+  const item = await findSchedule(
+    sdk,
+    flowId,
+    (entry) => entry.id === schedule.id && entry.status === 'cancelled',
+    'all',
+  );
   if (item) return item;
   throw new Error('Cancelled schedule missing from list');
 }
