@@ -12,6 +12,31 @@ Types:
 - <code><a href="./src/resources/shared.ts">PermissionSet</a></code>
 - <code><a href="./src/resources/shared.ts">Socks5ProxyConfig</a></code>
 
+# AI
+
+## Models
+
+Types:
+
+- <code><a href="./src/resources/ai/models.ts">ModelListResponse</a></code>
+
+Methods:
+
+- <code title="get /ai/models">client.ai.models.<a href="./src/resources/ai/models.ts">list</a>() -> ModelListResponse</code>
+
+## Chat
+
+### Completions
+
+Types:
+
+- <code><a href="./src/resources/ai/chat/completions.ts">LlmProxyRequest</a></code>
+- <code><a href="./src/resources/ai/chat/completions.ts">LlmProxyResponse</a></code>
+
+Methods:
+
+- <code title="post /ai/chat/completions">client.ai.chat.completions.<a href="./src/resources/ai/chat/completions.ts">create</a>({ ...params }) -> LlmProxyResponse</code>
+
 # Apps
 
 Types:
@@ -65,11 +90,13 @@ Methods:
 Types:
 
 - <code><a href="./src/resources/credentials/packages/credentials/credentials.ts">CredentialCreateResponse</a></code>
+- <code><a href="./src/resources/credentials/packages/credentials/credentials.ts">CredentialUpdateResponse</a></code>
 - <code><a href="./src/resources/credentials/packages/credentials/credentials.ts">CredentialDeleteResponse</a></code>
 
 Methods:
 
 - <code title="post /credentials/packages/{packageName}">client.credentials.packages.credentials.<a href="./src/resources/credentials/packages/credentials/credentials.ts">create</a>(packageName, { ...params }) -> CredentialCreateResponse</code>
+- <code title="patch /credentials/packages/{packageName}/credentials/{credentialName}">client.credentials.packages.credentials.<a href="./src/resources/credentials/packages/credentials/credentials.ts">update</a>(credentialName, { ...params }) -> CredentialUpdateResponse</code>
 - <code title="delete /credentials/packages/{packageName}/credentials/{credentialName}">client.credentials.packages.credentials.<a href="./src/resources/credentials/packages/credentials/credentials.ts">delete</a>(credentialName, { ...params }) -> CredentialDeleteResponse</code>
 
 #### Fields
@@ -144,6 +171,7 @@ Types:
 - <code><a href="./src/resources/devices/devices.ts">DeviceRetrieveCapabilitiesResponse</a></code>
 - <code><a href="./src/resources/devices/devices.ts">DeviceSetNameResponse</a></code>
 - <code><a href="./src/resources/devices/devices.ts">DeviceSummaryResponse</a></code>
+- <code><a href="./src/resources/devices/devices.ts">DeviceUpdateIdleTimeoutResponse</a></code>
 - <code><a href="./src/resources/devices/devices.ts">DeviceWaitReadyResponse</a></code>
 
 Methods:
@@ -161,7 +189,20 @@ Methods:
 - <code title="post /devices/{deviceId}/stop">client.devices.<a href="./src/resources/devices/devices.ts">stop</a>(deviceID) -> void</code>
 - <code title="get /devices/summary">client.devices.<a href="./src/resources/devices/devices.ts">summary</a>({ ...params }) -> DeviceSummaryResponse</code>
 - <code title="delete /devices/{deviceId}">client.devices.<a href="./src/resources/devices/devices.ts">terminate</a>(deviceID, { ...params }) -> void</code>
+- <code title="put /devices/{deviceId}/idle-timeout">client.devices.<a href="./src/resources/devices/devices.ts">updateIdleTimeout</a>(deviceID, { ...params }) -> DeviceUpdateIdleTimeoutResponse</code>
 - <code title="get /devices/{deviceId}/wait">client.devices.<a href="./src/resources/devices/devices.ts">waitReady</a>(deviceID) -> DeviceWaitReadyResponse</code>
+
+## IdleTimeout
+
+Types:
+
+- <code><a href="./src/resources/devices/idle-timeout.ts">IdleTimeoutRetrieveResponse</a></code>
+- <code><a href="./src/resources/devices/idle-timeout.ts">IdleTimeoutUpdateResponse</a></code>
+
+Methods:
+
+- <code title="get /devices/idle-timeout">client.devices.idleTimeout.<a href="./src/resources/devices/idle-timeout.ts">retrieve</a>() -> IdleTimeoutRetrieveResponse</code>
+- <code title="put /devices/idle-timeout">client.devices.idleTimeout.<a href="./src/resources/devices/idle-timeout.ts">update</a>({ ...params }) -> IdleTimeoutUpdateResponse</code>
 
 ## Actions
 
@@ -288,6 +329,8 @@ Types:
 
 - <code><a href="./src/resources/devices/screenshots.ts">ScreenshotListResponse</a></code>
 - <code><a href="./src/resources/devices/screenshots.ts">ScreenshotCaptureResponse</a></code>
+- <code><a href="./src/resources/devices/screenshots.ts">ScreenshotListAllResponse</a></code>
+- <code><a href="./src/resources/devices/screenshots.ts">ScreenshotSaveResponse</a></code>
 
 Methods:
 
@@ -295,6 +338,8 @@ Methods:
 - <code title="delete /devices/{deviceId}/screenshots/{screenshotId}">client.devices.screenshots.<a href="./src/resources/devices/screenshots.ts">delete</a>(screenshotID, { ...params }) -> void</code>
 - <code title="post /devices/{deviceId}/screenshots">client.devices.screenshots.<a href="./src/resources/devices/screenshots.ts">capture</a>(deviceID, { ...params }) -> string</code>
 - <code title="get /devices/{deviceId}/screenshots/{screenshotId}/image">client.devices.screenshots.<a href="./src/resources/devices/screenshots.ts">image</a>(screenshotID, { ...params }) -> void</code>
+- <code title="get /devices/screenshots">client.devices.screenshots.<a href="./src/resources/devices/screenshots.ts">listAll</a>({ ...params }) -> ScreenshotListAllResponse</code>
+- <code title="post /devices/{deviceId}/screenshots/save">client.devices.screenshots.<a href="./src/resources/devices/screenshots.ts">save</a>(deviceID, { ...params }) -> ScreenshotSaveResponse</code>
 
 ## State
 
@@ -382,6 +427,7 @@ Methods:
 Types:
 
 - <code><a href="./src/resources/devices/recordings.ts">RecordingListResponse</a></code>
+- <code><a href="./src/resources/devices/recordings.ts">RecordingListAllResponse</a></code>
 - <code><a href="./src/resources/devices/recordings.ts">RecordingScreenshotsResponse</a></code>
 - <code><a href="./src/resources/devices/recordings.ts">RecordingStartResponse</a></code>
 - <code><a href="./src/resources/devices/recordings.ts">RecordingStatusResponse</a></code>
@@ -391,6 +437,7 @@ Methods:
 
 - <code title="get /devices/{deviceId}/recordings">client.devices.recordings.<a href="./src/resources/devices/recordings.ts">list</a>(deviceID, { ...params }) -> RecordingListResponse | null</code>
 - <code title="delete /devices/{deviceId}/recordings/{recordingId}">client.devices.recordings.<a href="./src/resources/devices/recordings.ts">delete</a>(recordingID, { ...params }) -> void</code>
+- <code title="get /devices/recordings">client.devices.recordings.<a href="./src/resources/devices/recordings.ts">listAll</a>({ ...params }) -> RecordingListAllResponse</code>
 - <code title="get /devices/{deviceId}/recordings/{recordingId}/screenshots">client.devices.recordings.<a href="./src/resources/devices/recordings.ts">screenshots</a>(recordingID, { ...params }) -> RecordingScreenshotsResponse | null</code>
 - <code title="post /devices/{deviceId}/recordings">client.devices.recordings.<a href="./src/resources/devices/recordings.ts">start</a>(deviceID, { ...params }) -> RecordingStartResponse</code>
 - <code title="get /devices/{deviceId}/recordings/{recordingId}">client.devices.recordings.<a href="./src/resources/devices/recordings.ts">status</a>(recordingID, { ...params }) -> RecordingStatusResponse</code>
@@ -440,6 +487,27 @@ Methods:
 - <code title="get /devices/number-bindings">client.devices.numberBindings.<a href="./src/resources/devices/number-bindings.ts">list</a>() -> NumberBindingListResponse</code>
 - <code title="get /devices/number-bindings/candidates">client.devices.numberBindings.<a href="./src/resources/devices/number-bindings.ts">listCandidates</a>() -> NumberBindingListCandidatesResponse</code>
 
+# StreamTokens
+
+Types:
+
+- <code><a href="./src/resources/stream-tokens.ts">StreamTokenCreateResponse</a></code>
+
+Methods:
+
+- <code title="post /identity/stream-keys">client.streamTokens.<a href="./src/resources/stream-tokens.ts">create</a>({ ...params }) -> StreamTokenCreateResponse</code>
+- <code title="delete /identity/stream-keys/{id}">client.streamTokens.<a href="./src/resources/stream-tokens.ts">delete</a>(id) -> void</code>
+
+# Identity
+
+Types:
+
+- <code><a href="./src/resources/identity.ts">IdentityMeResponse</a></code>
+
+Methods:
+
+- <code title="get /identity/me">client.identity.<a href="./src/resources/identity.ts">me</a>() -> IdentityMeResponse</code>
+
 # Models
 
 Types:
@@ -467,6 +535,124 @@ Methods:
 - <code title="put /proxies/{proxyId}">client.proxies.<a href="./src/resources/proxies.ts">update</a>(proxyID, { ...params }) -> ProxyUpdateResponse</code>
 - <code title="get /proxies">client.proxies.<a href="./src/resources/proxies.ts">list</a>({ ...params }) -> ProxyListResponse</code>
 - <code title="delete /proxies/{proxyId}">client.proxies.<a href="./src/resources/proxies.ts">delete</a>(proxyID) -> ProxyDeleteResponse</code>
+
+# Compute
+
+## Functions
+
+Types:
+
+- <code><a href="./src/resources/compute/functions/functions.ts">FunctionSource</a></code>
+- <code><a href="./src/resources/compute/functions/functions.ts">ServerlessFunction</a></code>
+- <code><a href="./src/resources/compute/functions/functions.ts">FunctionCreateResponse</a></code>
+- <code><a href="./src/resources/compute/functions/functions.ts">FunctionRetrieveResponse</a></code>
+- <code><a href="./src/resources/compute/functions/functions.ts">FunctionUpdateResponse</a></code>
+- <code><a href="./src/resources/compute/functions/functions.ts">FunctionListResponse</a></code>
+- <code><a href="./src/resources/compute/functions/functions.ts">FunctionRuntimesResponse</a></code>
+- <code><a href="./src/resources/compute/functions/functions.ts">FunctionSourceResponse</a></code>
+
+Methods:
+
+- <code title="post /compute/functions">client.compute.functions.<a href="./src/resources/compute/functions/functions.ts">create</a>({ ...params }) -> FunctionCreateResponse</code>
+- <code title="get /compute/functions/{functionId}">client.compute.functions.<a href="./src/resources/compute/functions/functions.ts">retrieve</a>(functionID) -> FunctionRetrieveResponse</code>
+- <code title="patch /compute/functions/{functionId}">client.compute.functions.<a href="./src/resources/compute/functions/functions.ts">update</a>(functionID, { ...params }) -> FunctionUpdateResponse</code>
+- <code title="get /compute/functions">client.compute.functions.<a href="./src/resources/compute/functions/functions.ts">list</a>({ ...params }) -> FunctionListResponse</code>
+- <code title="delete /compute/functions/{functionId}">client.compute.functions.<a href="./src/resources/compute/functions/functions.ts">delete</a>(functionID) -> void</code>
+- <code title="get /compute/functions/runtimes">client.compute.functions.<a href="./src/resources/compute/functions/functions.ts">runtimes</a>() -> FunctionRuntimesResponse</code>
+- <code title="get /compute/functions/{functionId}/source">client.compute.functions.<a href="./src/resources/compute/functions/functions.ts">source</a>(functionID, { ...params }) -> FunctionSourceResponse</code>
+
+### Validations
+
+Types:
+
+- <code><a href="./src/resources/compute/functions/validations.ts">FunctionValidation</a></code>
+- <code><a href="./src/resources/compute/functions/validations.ts">ValidationCreateResponse</a></code>
+- <code><a href="./src/resources/compute/functions/validations.ts">ValidationRetrieveResponse</a></code>
+
+Methods:
+
+- <code title="post /compute/functions/validations">client.compute.functions.validations.<a href="./src/resources/compute/functions/validations.ts">create</a>({ ...params }) -> ValidationCreateResponse</code>
+- <code title="get /compute/functions/validations/{validationId}">client.compute.functions.validations.<a href="./src/resources/compute/functions/validations.ts">retrieve</a>(validationID, { ...params }) -> ValidationRetrieveResponse</code>
+
+### Versions
+
+Types:
+
+- <code><a href="./src/resources/compute/functions/versions.ts">VersionCreateResponse</a></code>
+- <code><a href="./src/resources/compute/functions/versions.ts">VersionRetrieveResponse</a></code>
+- <code><a href="./src/resources/compute/functions/versions.ts">VersionListResponse</a></code>
+
+Methods:
+
+- <code title="post /compute/functions/{functionId}/versions">client.compute.functions.versions.<a href="./src/resources/compute/functions/versions.ts">create</a>(functionID, { ...params }) -> VersionCreateResponse</code>
+- <code title="get /compute/functions/{functionId}/versions/{version}">client.compute.functions.versions.<a href="./src/resources/compute/functions/versions.ts">retrieve</a>(version, { ...params }) -> VersionRetrieveResponse</code>
+- <code title="get /compute/functions/{functionId}/versions">client.compute.functions.versions.<a href="./src/resources/compute/functions/versions.ts">list</a>(functionID, { ...params }) -> VersionListResponse</code>
+- <code title="delete /compute/functions/{functionId}/versions/{version}">client.compute.functions.versions.<a href="./src/resources/compute/functions/versions.ts">delete</a>(version, { ...params }) -> void</code>
+
+### Runs
+
+Types:
+
+- <code><a href="./src/resources/compute/functions/runs.ts">RunCreateResponse</a></code>
+- <code><a href="./src/resources/compute/functions/runs.ts">RunListResponse</a></code>
+
+Methods:
+
+- <code title="post /compute/functions/{functionId}/runs">client.compute.functions.runs.<a href="./src/resources/compute/functions/runs.ts">create</a>(functionID, { ...params }) -> RunCreateResponse</code>
+- <code title="get /compute/functions/{functionId}/runs">client.compute.functions.runs.<a href="./src/resources/compute/functions/runs.ts">list</a>(functionID, { ...params }) -> RunListResponse</code>
+
+## Runs
+
+Types:
+
+- <code><a href="./src/resources/compute/runs.ts">RunRetrieveResponse</a></code>
+- <code><a href="./src/resources/compute/runs.ts">RunListResponse</a></code>
+- <code><a href="./src/resources/compute/runs.ts">RunCancelResponse</a></code>
+- <code><a href="./src/resources/compute/runs.ts">RunLogsResponse</a></code>
+
+Methods:
+
+- <code title="get /compute/runs/{runId}">client.compute.runs.<a href="./src/resources/compute/runs.ts">retrieve</a>(runID, { ...params }) -> RunRetrieveResponse</code>
+- <code title="get /compute/runs">client.compute.runs.<a href="./src/resources/compute/runs.ts">list</a>({ ...params }) -> RunListResponse</code>
+- <code title="post /compute/runs/{runId}/cancel">client.compute.runs.<a href="./src/resources/compute/runs.ts">cancel</a>(runID) -> RunCancelResponse</code>
+- <code title="get /compute/runs/{runId}/logs">client.compute.runs.<a href="./src/resources/compute/runs.ts">logs</a>(runID) -> RunLogsResponse</code>
+
+## Sandboxes
+
+Types:
+
+- <code><a href="./src/resources/compute/sandboxes/sandboxes.ts">SandboxCreateResponse</a></code>
+- <code><a href="./src/resources/compute/sandboxes/sandboxes.ts">SandboxRetrieveResponse</a></code>
+- <code><a href="./src/resources/compute/sandboxes/sandboxes.ts">SandboxListResponse</a></code>
+- <code><a href="./src/resources/compute/sandboxes/sandboxes.ts">SandboxDeleteResponse</a></code>
+- <code><a href="./src/resources/compute/sandboxes/sandboxes.ts">SandboxExecResponse</a></code>
+
+Methods:
+
+- <code title="post /compute/sandboxes">client.compute.sandboxes.<a href="./src/resources/compute/sandboxes/sandboxes.ts">create</a>({ ...params }) -> SandboxCreateResponse</code>
+- <code title="get /compute/sandboxes/{sandboxId}">client.compute.sandboxes.<a href="./src/resources/compute/sandboxes/sandboxes.ts">retrieve</a>(sandboxID) -> SandboxRetrieveResponse</code>
+- <code title="get /compute/sandboxes">client.compute.sandboxes.<a href="./src/resources/compute/sandboxes/sandboxes.ts">list</a>({ ...params }) -> SandboxListResponse</code>
+- <code title="delete /compute/sandboxes/{sandboxId}">client.compute.sandboxes.<a href="./src/resources/compute/sandboxes/sandboxes.ts">delete</a>(sandboxID) -> SandboxDeleteResponse</code>
+- <code title="post /compute/sandboxes/{sandboxId}/exec">client.compute.sandboxes.<a href="./src/resources/compute/sandboxes/sandboxes.ts">exec</a>(sandboxID, { ...params }) -> SandboxExecResponse</code>
+
+### Commands
+
+Types:
+
+- <code><a href="./src/resources/compute/sandboxes/commands.ts">CommandRetrieveResponse</a></code>
+- <code><a href="./src/resources/compute/sandboxes/commands.ts">CommandListResponse</a></code>
+
+Methods:
+
+- <code title="get /compute/sandboxes/{sandboxId}/commands/{commandId}">client.compute.sandboxes.commands.<a href="./src/resources/compute/sandboxes/commands.ts">retrieve</a>(commandID, { ...params }) -> CommandRetrieveResponse</code>
+- <code title="get /compute/sandboxes/{sandboxId}/commands">client.compute.sandboxes.commands.<a href="./src/resources/compute/sandboxes/commands.ts">list</a>(sandboxID) -> CommandListResponse</code>
+
+### Files
+
+Methods:
+
+- <code title="get /compute/sandboxes/{sandboxId}/files">client.compute.sandboxes.files.<a href="./src/resources/compute/sandboxes/files.ts">retrieve</a>(sandboxID, { ...params }) -> Response</code>
+- <code title="put /compute/sandboxes/{sandboxId}/files">client.compute.sandboxes.files.<a href="./src/resources/compute/sandboxes/files.ts">upload</a>(sandboxID, body, { ...params }) -> void</code>
 
 # Connect
 
@@ -535,6 +721,7 @@ Types:
 - <code><a href="./src/resources/tasks/tasks.ts">TaskRunResponse</a></code>
 - <code><a href="./src/resources/tasks/tasks.ts">TaskRunStreamedResponse</a></code>
 - <code><a href="./src/resources/tasks/tasks.ts">TaskSendMessageResponse</a></code>
+- <code><a href="./src/resources/tasks/tasks.ts">TaskStatsResponse</a></code>
 - <code><a href="./src/resources/tasks/tasks.ts">TaskStopResponse</a></code>
 
 Methods:
@@ -547,6 +734,7 @@ Methods:
 - <code title="post /tasks">client.tasks.<a href="./src/resources/tasks/tasks.ts">run</a>({ ...params }) -> TaskRunResponse</code>
 - <code title="post /tasks/stream">client.tasks.<a href="./src/resources/tasks/tasks.ts">runStreamed</a>({ ...params }) -> unknown</code>
 - <code title="post /tasks/{task_id}/message">client.tasks.<a href="./src/resources/tasks/tasks.ts">sendMessage</a>(taskID, { ...params }) -> TaskSendMessageResponse</code>
+- <code title="get /tasks/stats">client.tasks.<a href="./src/resources/tasks/tasks.ts">stats</a>({ ...params }) -> TaskStatsResponse</code>
 - <code title="post /tasks/{task_id}/cancel">client.tasks.<a href="./src/resources/tasks/tasks.ts">stop</a>(taskID) -> TaskStopResponse</code>
 
 ## Screenshots
@@ -572,6 +760,16 @@ Methods:
 
 - <code title="get /tasks/{task_id}/ui_states/{index}">client.tasks.uiStates.<a href="./src/resources/tasks/ui-states.ts">retrieve</a>(index, { ...params }) -> UiStateRetrieveResponse</code>
 - <code title="get /tasks/{task_id}/ui_states">client.tasks.uiStates.<a href="./src/resources/tasks/ui-states.ts">list</a>(taskID) -> UiStateListResponse</code>
+
+## Approvals
+
+Types:
+
+- <code><a href="./src/resources/tasks/approvals.ts">ApprovalDecideResponse</a></code>
+
+Methods:
+
+- <code title="post /tasks/{task_id}/approvals/{approval_id}">client.tasks.approvals.<a href="./src/resources/tasks/approvals.ts">decide</a>(approvalID, { ...params }) -> ApprovalDecideResponse</code>
 
 # Workflows
 
@@ -649,14 +847,19 @@ Types:
 - <code><a href="./src/resources/workflows/flows/flows.ts">FlowActivateResponse</a></code>
 - <code><a href="./src/resources/workflows/flows/flows.ts">FlowCapacityResponse</a></code>
 - <code><a href="./src/resources/workflows/flows/flows.ts">FlowCloneResponse</a></code>
+- <code><a href="./src/resources/workflows/flows/flows.ts">FlowCreateFromDocumentResponse</a></code>
 - <code><a href="./src/resources/workflows/flows/flows.ts">FlowDeliveryOptionsResponse</a></code>
+- <code><a href="./src/resources/workflows/flows/flows.ts">FlowDocumentSchemaResponse</a></code>
 - <code><a href="./src/resources/workflows/flows/flows.ts">FlowDryRunResponse</a></code>
 - <code><a href="./src/resources/workflows/flows/flows.ts">FlowListRepairsResponse</a></code>
+- <code><a href="./src/resources/workflows/flows/flows.ts">FlowReplaceDocumentResponse</a></code>
+- <code><a href="./src/resources/workflows/flows/flows.ts">FlowRetrieveDocumentResponse</a></code>
 - <code><a href="./src/resources/workflows/flows/flows.ts">FlowRetrieveRepairResponse</a></code>
 - <code><a href="./src/resources/workflows/flows/flows.ts">FlowRunResponse</a></code>
 - <code><a href="./src/resources/workflows/flows/flows.ts">FlowTemplateContextResponse</a></code>
 - <code><a href="./src/resources/workflows/flows/flows.ts">FlowUnblockResponse</a></code>
 - <code><a href="./src/resources/workflows/flows/flows.ts">FlowValidateResponse</a></code>
+- <code><a href="./src/resources/workflows/flows/flows.ts">FlowValidateDocumentResponse</a></code>
 - <code><a href="./src/resources/workflows/flows/flows.ts">FlowVerifyResponse</a></code>
 
 Methods:
@@ -669,15 +872,34 @@ Methods:
 - <code title="post /flows/{flowId}/activate">client.workflows.flows.<a href="./src/resources/workflows/flows/flows.ts">activate</a>(flowID, { ...params }) -> FlowActivateResponse</code>
 - <code title="get /flows/capacity">client.workflows.flows.<a href="./src/resources/workflows/flows/flows.ts">capacity</a>({ ...params }) -> FlowCapacityResponse</code>
 - <code title="post /flows/{flowId}/clone">client.workflows.flows.<a href="./src/resources/workflows/flows/flows.ts">clone</a>(flowID, { ...params }) -> FlowCloneResponse</code>
+- <code title="post /flows/document">client.workflows.flows.<a href="./src/resources/workflows/flows/flows.ts">createFromDocument</a>({ ...params }) -> FlowCreateFromDocumentResponse</code>
 - <code title="get /flows/{flowId}/delivery-options">client.workflows.flows.<a href="./src/resources/workflows/flows/flows.ts">deliveryOptions</a>(flowID) -> FlowDeliveryOptionsResponse</code>
+- <code title="get /flows/document-schema">client.workflows.flows.<a href="./src/resources/workflows/flows/flows.ts">documentSchema</a>({ ...params }) -> FlowDocumentSchemaResponse</code>
 - <code title="post /flows/{flowId}/dry-run">client.workflows.flows.<a href="./src/resources/workflows/flows/flows.ts">dryRun</a>(flowID, { ...params }) -> FlowDryRunResponse</code>
 - <code title="get /flows/{flowId}/repairs">client.workflows.flows.<a href="./src/resources/workflows/flows/flows.ts">listRepairs</a>(flowID) -> FlowListRepairsResponse</code>
+- <code title="put /flows/{flowId}/document">client.workflows.flows.<a href="./src/resources/workflows/flows/flows.ts">replaceDocument</a>(flowID, { ...params }) -> FlowReplaceDocumentResponse</code>
+- <code title="get /flows/{flowId}/document">client.workflows.flows.<a href="./src/resources/workflows/flows/flows.ts">retrieveDocument</a>(flowID) -> FlowRetrieveDocumentResponse</code>
 - <code title="get /flows/{flowId}/repairs/{episodeId}">client.workflows.flows.<a href="./src/resources/workflows/flows/flows.ts">retrieveRepair</a>(episodeID, { ...params }) -> FlowRetrieveRepairResponse</code>
 - <code title="post /flows/{flowId}/run">client.workflows.flows.<a href="./src/resources/workflows/flows/flows.ts">run</a>(flowID, { ...params }) -> FlowRunResponse</code>
 - <code title="get /flows/template-context">client.workflows.flows.<a href="./src/resources/workflows/flows/flows.ts">templateContext</a>({ ...params }) -> FlowTemplateContextResponse</code>
 - <code title="post /flows/{flowId}/unblock">client.workflows.flows.<a href="./src/resources/workflows/flows/flows.ts">unblock</a>(flowID) -> FlowUnblockResponse</code>
 - <code title="post /flows/validate">client.workflows.flows.<a href="./src/resources/workflows/flows/flows.ts">validate</a>({ ...params }) -> FlowValidateResponse</code>
+- <code title="post /flows/document/validate">client.workflows.flows.<a href="./src/resources/workflows/flows/flows.ts">validateDocument</a>({ ...params }) -> FlowValidateDocumentResponse</code>
 - <code title="post /flows/{flowId}/verify">client.workflows.flows.<a href="./src/resources/workflows/flows/flows.ts">verify</a>(flowID, { ...params }) -> FlowVerifyResponse</code>
+
+### ScheduledRuns
+
+Types:
+
+- <code><a href="./src/resources/workflows/flows/scheduled-runs.ts">ScheduledRunCreateResponse</a></code>
+- <code><a href="./src/resources/workflows/flows/scheduled-runs.ts">ScheduledRunListResponse</a></code>
+- <code><a href="./src/resources/workflows/flows/scheduled-runs.ts">ScheduledRunCancelResponse</a></code>
+
+Methods:
+
+- <code title="post /flows/{flowId}/scheduled-runs">client.workflows.flows.scheduledRuns.<a href="./src/resources/workflows/flows/scheduled-runs.ts">create</a>(flowID, { ...params }) -> ScheduledRunCreateResponse</code>
+- <code title="get /flows/{flowId}/scheduled-runs">client.workflows.flows.scheduledRuns.<a href="./src/resources/workflows/flows/scheduled-runs.ts">list</a>(flowID, { ...params }) -> ScheduledRunListResponse</code>
+- <code title="post /flows/{flowId}/scheduled-runs/{scheduledRunId}/cancel">client.workflows.flows.scheduledRuns.<a href="./src/resources/workflows/flows/scheduled-runs.ts">cancel</a>(scheduledRunID, { ...params }) -> ScheduledRunCancelResponse</code>
 
 ### Actions
 
@@ -732,7 +954,7 @@ Types:
 
 Methods:
 
-- <code title="get /executions/{executionId}">client.workflows.executions.<a href="./src/resources/workflows/executions/executions.ts">retrieve</a>(executionID) -> ExecutionRetrieveResponse</code>
+- <code title="get /executions/{executionId}">client.workflows.executions.<a href="./src/resources/workflows/executions/executions.ts">retrieve</a>(executionID, { ...params }) -> ExecutionRetrieveResponse</code>
 - <code title="get /executions">client.workflows.executions.<a href="./src/resources/workflows/executions/executions.ts">list</a>({ ...params }) -> ExecutionListResponse</code>
 - <code title="post /executions/{executionId}/abort">client.workflows.executions.<a href="./src/resources/workflows/executions/executions.ts">abort</a>(executionID) -> ExecutionAbortResponse</code>
 - <code title="get /executions/metrics">client.workflows.executions.<a href="./src/resources/workflows/executions/executions.ts">getMetrics</a>({ ...params }) -> ExecutionGetMetricsResponse</code>
@@ -854,26 +1076,231 @@ Methods:
 - <code title="get /mailboxes/{mailboxId}/messages/{messageId}">client.mailboxes.messages.<a href="./src/resources/mailboxes/messages.ts">retrieve</a>(messageID, { ...params }) -> MessageRetrieveResponse</code>
 - <code title="get /mailboxes/{mailboxId}/messages">client.mailboxes.messages.<a href="./src/resources/mailboxes/messages.ts">list</a>(mailboxID, { ...params }) -> MessageListResponse</code>
 
+# RoutineFiles
+
+Types:
+
+- <code><a href="./src/resources/routine-files.ts">RoutineFileListResponse</a></code>
+- <code><a href="./src/resources/routine-files.ts">RoutineFileDeleteManyResponse</a></code>
+- <code><a href="./src/resources/routine-files.ts">RoutineFileListFoldersResponse</a></code>
+
+Methods:
+
+- <code title="get /routine-files">client.routineFiles.<a href="./src/resources/routine-files.ts">list</a>({ ...params }) -> RoutineFileListResponse</code>
+- <code title="delete /routine-files/{fileId}">client.routineFiles.<a href="./src/resources/routine-files.ts">delete</a>(fileID) -> void</code>
+- <code title="delete /routine-files">client.routineFiles.<a href="./src/resources/routine-files.ts">deleteMany</a>({ ...params }) -> RoutineFileDeleteManyResponse</code>
+- <code title="get /routine-files/{fileId}/download">client.routineFiles.<a href="./src/resources/routine-files.ts">download</a>(fileID) -> void</code>
+- <code title="get /routine-files/folders">client.routineFiles.<a href="./src/resources/routine-files.ts">listFolders</a>({ ...params }) -> RoutineFileListFoldersResponse</code>
+
+# Routines
+
+Types:
+
+- <code><a href="./src/resources/routines/routines.ts">RoutineCreateResponse</a></code>
+- <code><a href="./src/resources/routines/routines.ts">RoutineRetrieveResponse</a></code>
+- <code><a href="./src/resources/routines/routines.ts">RoutineUpdateResponse</a></code>
+- <code><a href="./src/resources/routines/routines.ts">RoutineListResponse</a></code>
+- <code><a href="./src/resources/routines/routines.ts">RoutineDeleteResponse</a></code>
+- <code><a href="./src/resources/routines/routines.ts">RoutineActivateResponse</a></code>
+- <code><a href="./src/resources/routines/routines.ts">RoutineCapacityResponse</a></code>
+- <code><a href="./src/resources/routines/routines.ts">RoutineCloneResponse</a></code>
+- <code><a href="./src/resources/routines/routines.ts">RoutineDryRunResponse</a></code>
+- <code><a href="./src/resources/routines/routines.ts">RoutineRunResponse</a></code>
+- <code><a href="./src/resources/routines/routines.ts">RoutineTemplateContextResponse</a></code>
+- <code><a href="./src/resources/routines/routines.ts">RoutineUnblockResponse</a></code>
+- <code><a href="./src/resources/routines/routines.ts">RoutineValidateResponse</a></code>
+- <code><a href="./src/resources/routines/routines.ts">RoutineVerifyResponse</a></code>
+
+Methods:
+
+- <code title="post /routines">client.routines.<a href="./src/resources/routines/routines.ts">create</a>({ ...params }) -> RoutineCreateResponse</code>
+- <code title="get /routines/{flowId}">client.routines.<a href="./src/resources/routines/routines.ts">retrieve</a>(flowID) -> RoutineRetrieveResponse</code>
+- <code title="patch /routines/{flowId}">client.routines.<a href="./src/resources/routines/routines.ts">update</a>(flowID, { ...params }) -> RoutineUpdateResponse</code>
+- <code title="get /routines">client.routines.<a href="./src/resources/routines/routines.ts">list</a>({ ...params }) -> RoutineListResponse</code>
+- <code title="delete /routines/{flowId}">client.routines.<a href="./src/resources/routines/routines.ts">delete</a>(flowID) -> RoutineDeleteResponse</code>
+- <code title="post /routines/{flowId}/activate">client.routines.<a href="./src/resources/routines/routines.ts">activate</a>(flowID, { ...params }) -> RoutineActivateResponse</code>
+- <code title="get /routines/capacity">client.routines.<a href="./src/resources/routines/routines.ts">capacity</a>({ ...params }) -> RoutineCapacityResponse</code>
+- <code title="post /routines/{flowId}/clone">client.routines.<a href="./src/resources/routines/routines.ts">clone</a>(flowID, { ...params }) -> RoutineCloneResponse</code>
+- <code title="post /routines/{flowId}/dry-run">client.routines.<a href="./src/resources/routines/routines.ts">dryRun</a>(flowID, { ...params }) -> RoutineDryRunResponse</code>
+- <code title="post /routines/{flowId}/run">client.routines.<a href="./src/resources/routines/routines.ts">run</a>(flowID, { ...params }) -> RoutineRunResponse</code>
+- <code title="get /routines/template-context">client.routines.<a href="./src/resources/routines/routines.ts">templateContext</a>({ ...params }) -> RoutineTemplateContextResponse</code>
+- <code title="post /routines/{flowId}/unblock">client.routines.<a href="./src/resources/routines/routines.ts">unblock</a>(flowID) -> RoutineUnblockResponse</code>
+- <code title="post /routines/validate">client.routines.<a href="./src/resources/routines/routines.ts">validate</a>({ ...params }) -> RoutineValidateResponse</code>
+- <code title="post /routines/{flowId}/verify">client.routines.<a href="./src/resources/routines/routines.ts">verify</a>(flowID, { ...params }) -> RoutineVerifyResponse</code>
+
+## Runs
+
+Types:
+
+- <code><a href="./src/resources/routines/runs.ts">RunRetrieveResponse</a></code>
+- <code><a href="./src/resources/routines/runs.ts">RunListResponse</a></code>
+- <code><a href="./src/resources/routines/runs.ts">RunAbortResponse</a></code>
+- <code><a href="./src/resources/routines/runs.ts">RunMetricsResponse</a></code>
+
+Methods:
+
+- <code title="get /routines/runs/{executionId}">client.routines.runs.<a href="./src/resources/routines/runs.ts">retrieve</a>(executionID, { ...params }) -> RunRetrieveResponse</code>
+- <code title="get /routines/runs">client.routines.runs.<a href="./src/resources/routines/runs.ts">list</a>({ ...params }) -> RunListResponse</code>
+- <code title="post /routines/runs/{executionId}/abort">client.routines.runs.<a href="./src/resources/routines/runs.ts">abort</a>(executionID) -> RunAbortResponse</code>
+- <code title="get /routines/runs/metrics">client.routines.runs.<a href="./src/resources/routines/runs.ts">metrics</a>({ ...params }) -> RunMetricsResponse</code>
+- <code title="get /routines/runs/{executionId}/screenshots/{screenshotId}">client.routines.runs.<a href="./src/resources/routines/runs.ts">screenshot</a>(screenshotID, { ...params }) -> void</code>
+
+## Batches
+
+Types:
+
+- <code><a href="./src/resources/routines/batches.ts">Batch</a></code>
+- <code><a href="./src/resources/routines/batches.ts">BatchCondition</a></code>
+- <code><a href="./src/resources/routines/batches.ts">BatchCounts</a></code>
+- <code><a href="./src/resources/routines/batches.ts">BatchItem</a></code>
+- <code><a href="./src/resources/routines/batches.ts">BatchItemResult</a></code>
+- <code><a href="./src/resources/routines/batches.ts">BatchItemWithResult</a></code>
+- <code><a href="./src/resources/routines/batches.ts">BatchCreateResponse</a></code>
+- <code><a href="./src/resources/routines/batches.ts">BatchRetrieveResponse</a></code>
+- <code><a href="./src/resources/routines/batches.ts">BatchUpdateResponse</a></code>
+- <code><a href="./src/resources/routines/batches.ts">BatchListResponse</a></code>
+- <code><a href="./src/resources/routines/batches.ts">BatchCancelResponse</a></code>
+- <code><a href="./src/resources/routines/batches.ts">BatchListItemsResponse</a></code>
+
+Methods:
+
+- <code title="post /routines/{flowId}/batches">client.routines.batches.<a href="./src/resources/routines/batches.ts">create</a>(flowID, { ...params }) -> BatchCreateResponse</code>
+- <code title="get /routines/{flowId}/batches/{batchId}">client.routines.batches.<a href="./src/resources/routines/batches.ts">retrieve</a>(batchID, { ...params }) -> BatchRetrieveResponse</code>
+- <code title="patch /routines/{flowId}/batches/{batchId}">client.routines.batches.<a href="./src/resources/routines/batches.ts">update</a>(batchID, { ...params }) -> BatchUpdateResponse</code>
+- <code title="get /routines/{flowId}/batches">client.routines.batches.<a href="./src/resources/routines/batches.ts">list</a>(flowID, { ...params }) -> BatchListResponse</code>
+- <code title="post /routines/{flowId}/batches/{batchId}/cancel">client.routines.batches.<a href="./src/resources/routines/batches.ts">cancel</a>(batchID, { ...params }) -> BatchCancelResponse</code>
+- <code title="get /routines/{flowId}/batches/{batchId}/items">client.routines.batches.<a href="./src/resources/routines/batches.ts">listItems</a>(batchID, { ...params }) -> BatchListItemsResponse</code>
+- <code title="get /routines/{flowId}/batches/{batchId}/results">client.routines.batches.<a href="./src/resources/routines/batches.ts">results</a>(batchID, { ...params }) -> BatchItemWithResult</code>
+
+## ScheduledRuns
+
+Types:
+
+- <code><a href="./src/resources/routines/scheduled-runs.ts">ScheduledRunCreateResponse</a></code>
+- <code><a href="./src/resources/routines/scheduled-runs.ts">ScheduledRunListResponse</a></code>
+- <code><a href="./src/resources/routines/scheduled-runs.ts">ScheduledRunCancelResponse</a></code>
+
+Methods:
+
+- <code title="post /routines/{flowId}/scheduled-runs">client.routines.scheduledRuns.<a href="./src/resources/routines/scheduled-runs.ts">create</a>(flowID, { ...params }) -> ScheduledRunCreateResponse</code>
+- <code title="get /routines/{flowId}/scheduled-runs">client.routines.scheduledRuns.<a href="./src/resources/routines/scheduled-runs.ts">list</a>(flowID, { ...params }) -> ScheduledRunListResponse</code>
+- <code title="post /routines/{flowId}/scheduled-runs/{scheduledRunId}/cancel">client.routines.scheduledRuns.<a href="./src/resources/routines/scheduled-runs.ts">cancel</a>(scheduledRunID, { ...params }) -> ScheduledRunCancelResponse</code>
+
+## State
+
+Types:
+
+- <code><a href="./src/resources/routines/state.ts">StateListResponse</a></code>
+- <code><a href="./src/resources/routines/state.ts">StateDeleteResponse</a></code>
+- <code><a href="./src/resources/routines/state.ts">StateListVersionsResponse</a></code>
+
+Methods:
+
+- <code title="get /routines/{flowId}/state">client.routines.state.<a href="./src/resources/routines/state.ts">list</a>(flowID) -> StateListResponse</code>
+- <code title="delete /routines/{flowId}/state/{key}">client.routines.state.<a href="./src/resources/routines/state.ts">delete</a>(key, { ...params }) -> StateDeleteResponse</code>
+- <code title="get /routines/{flowId}/state/{key}/versions">client.routines.state.<a href="./src/resources/routines/state.ts">listVersions</a>(key, { ...params }) -> StateListVersionsResponse</code>
+
+## Actions
+
+Types:
+
+- <code><a href="./src/resources/routines/actions.ts">ActionCreateResponse</a></code>
+- <code><a href="./src/resources/routines/actions.ts">ActionListResponse</a></code>
+- <code><a href="./src/resources/routines/actions.ts">ActionDeleteResponse</a></code>
+- <code><a href="./src/resources/routines/actions.ts">ActionReplaceResponse</a></code>
+
+Methods:
+
+- <code title="post /routines/{flowId}/actions">client.routines.actions.<a href="./src/resources/routines/actions.ts">create</a>(flowID, { ...params }) -> ActionCreateResponse</code>
+- <code title="get /routines/{flowId}/actions">client.routines.actions.<a href="./src/resources/routines/actions.ts">list</a>(flowID) -> ActionListResponse</code>
+- <code title="delete /routines/{flowId}/actions/{flowActionId}">client.routines.actions.<a href="./src/resources/routines/actions.ts">delete</a>(flowActionID, { ...params }) -> ActionDeleteResponse</code>
+- <code title="put /routines/{flowId}/actions">client.routines.actions.<a href="./src/resources/routines/actions.ts">replace</a>(flowID, { ...params }) -> ActionReplaceResponse</code>
+
+## Delivery
+
+Types:
+
+- <code><a href="./src/resources/routines/delivery.ts">DeliveryRetrieveResponse</a></code>
+- <code><a href="./src/resources/routines/delivery.ts">DeliveryUpdateResponse</a></code>
+- <code><a href="./src/resources/routines/delivery.ts">DeliveryOptionsResponse</a></code>
+
+Methods:
+
+- <code title="get /routines/{flowId}/delivery">client.routines.delivery.<a href="./src/resources/routines/delivery.ts">retrieve</a>(flowID) -> DeliveryRetrieveResponse</code>
+- <code title="patch /routines/{flowId}/delivery">client.routines.delivery.<a href="./src/resources/routines/delivery.ts">update</a>(flowID, { ...params }) -> DeliveryUpdateResponse</code>
+- <code title="get /routines/{flowId}/delivery-options">client.routines.delivery.<a href="./src/resources/routines/delivery.ts">options</a>(flowID) -> DeliveryOptionsResponse</code>
+
+## Repairs
+
+Types:
+
+- <code><a href="./src/resources/routines/repairs.ts">RepairRetrieveResponse</a></code>
+- <code><a href="./src/resources/routines/repairs.ts">RepairListResponse</a></code>
+
+Methods:
+
+- <code title="get /routines/{flowId}/repairs/{episodeId}">client.routines.repairs.<a href="./src/resources/routines/repairs.ts">retrieve</a>(episodeID, { ...params }) -> RepairRetrieveResponse</code>
+- <code title="get /routines/{flowId}/repairs">client.routines.repairs.<a href="./src/resources/routines/repairs.ts">list</a>(flowID) -> RepairListResponse</code>
+
+## Document
+
+Types:
+
+- <code><a href="./src/resources/routines/document.ts">DocumentCreateResponse</a></code>
+- <code><a href="./src/resources/routines/document.ts">DocumentRetrieveResponse</a></code>
+- <code><a href="./src/resources/routines/document.ts">DocumentReplaceResponse</a></code>
+- <code><a href="./src/resources/routines/document.ts">DocumentSchemaResponse</a></code>
+- <code><a href="./src/resources/routines/document.ts">DocumentValidateResponse</a></code>
+
+Methods:
+
+- <code title="post /routines/document">client.routines.document.<a href="./src/resources/routines/document.ts">create</a>({ ...params }) -> DocumentCreateResponse</code>
+- <code title="get /routines/{flowId}/document">client.routines.document.<a href="./src/resources/routines/document.ts">retrieve</a>(flowID) -> DocumentRetrieveResponse</code>
+- <code title="put /routines/{flowId}/document">client.routines.document.<a href="./src/resources/routines/document.ts">replace</a>(flowID, { ...params }) -> DocumentReplaceResponse</code>
+- <code title="get /routines/document-schema">client.routines.document.<a href="./src/resources/routines/document.ts">schema</a>({ ...params }) -> DocumentSchemaResponse</code>
+- <code title="post /routines/document/validate">client.routines.document.<a href="./src/resources/routines/document.ts">validate</a>({ ...params }) -> DocumentValidateResponse</code>
+
 # Files
 
 Types:
 
-- <code><a href="./src/resources/files.ts">FileUpdateResponse</a></code>
+- <code><a href="./src/resources/files.ts">FileRetrieveResponse</a></code>
 - <code><a href="./src/resources/files.ts">FileListResponse</a></code>
-- <code><a href="./src/resources/files.ts">FileDeleteResponse</a></code>
-- <code><a href="./src/resources/files.ts">FileCancelPendingResponse</a></code>
-- <code><a href="./src/resources/files.ts">FileConfirmResponse</a></code>
-- <code><a href="./src/resources/files.ts">FileUploadURLResponse</a></code>
+- <code><a href="./src/resources/files.ts">FileUsageResponse</a></code>
 
 Methods:
 
-- <code title="patch /agents/files/{fileId}">client.files.<a href="./src/resources/files.ts">update</a>(fileID, { ...params }) -> FileUpdateResponse</code>
-- <code title="get /agents/files">client.files.<a href="./src/resources/files.ts">list</a>({ ...params }) -> FileListResponse</code>
-- <code title="delete /agents/files/{fileId}">client.files.<a href="./src/resources/files.ts">delete</a>(fileID) -> FileDeleteResponse</code>
-- <code title="delete /agents/files/{fileId}/pending">client.files.<a href="./src/resources/files.ts">cancelPending</a>(fileID) -> FileCancelPendingResponse</code>
-- <code title="post /agents/files/{fileId}/confirm">client.files.<a href="./src/resources/files.ts">confirm</a>(fileID) -> FileConfirmResponse</code>
-- <code title="get /agents/files/{fileId}/download">client.files.<a href="./src/resources/files.ts">download</a>(fileID) -> void</code>
-- <code title="post /agents/files/upload-url">client.files.<a href="./src/resources/files.ts">uploadURL</a>({ ...params }) -> FileUploadURLResponse</code>
+- <code title="get /files/{id}">client.files.<a href="./src/resources/files.ts">retrieve</a>(id) -> FileRetrieveResponse</code>
+- <code title="get /files">client.files.<a href="./src/resources/files.ts">list</a>({ ...params }) -> FileListResponse</code>
+- <code title="delete /files/{id}">client.files.<a href="./src/resources/files.ts">delete</a>(id) -> void</code>
+- <code title="get /files/{id}/contents">client.files.<a href="./src/resources/files.ts">contents</a>(id) -> void</code>
+- <code title="get /files/usage">client.files.<a href="./src/resources/files.ts">usage</a>() -> FileUsageResponse</code>
+
+# Marketplace
+
+## Functions
+
+Types:
+
+- <code><a href="./src/resources/marketplace/functions.ts">FunctionRetrieveResponse</a></code>
+- <code><a href="./src/resources/marketplace/functions.ts">FunctionListResponse</a></code>
+- <code><a href="./src/resources/marketplace/functions.ts">FunctionListVersionsResponse</a></code>
+
+Methods:
+
+- <code title="get /marketplace/functions/{slug}">client.marketplace.functions.<a href="./src/resources/marketplace/functions.ts">retrieve</a>(slug) -> FunctionRetrieveResponse</code>
+- <code title="get /marketplace/functions">client.marketplace.functions.<a href="./src/resources/marketplace/functions.ts">list</a>({ ...params }) -> FunctionListResponse</code>
+- <code title="get /marketplace/functions/{slug}/versions">client.marketplace.functions.<a href="./src/resources/marketplace/functions.ts">listVersions</a>(slug) -> FunctionListVersionsResponse</code>
+
+## Installations
+
+Types:
+
+- <code><a href="./src/resources/marketplace/installations.ts">InstallationListResponse</a></code>
+
+Methods:
+
+- <code title="get /marketplace/installations">client.marketplace.installations.<a href="./src/resources/marketplace/installations.ts">list</a>() -> InstallationListResponse</code>
 
 # Agents
 
@@ -903,11 +1330,24 @@ Methods:
 
 Types:
 
+- <code><a href="./src/resources/agents/files.ts">FileUpdateResponse</a></code>
 - <code><a href="./src/resources/agents/files.ts">FileListResponse</a></code>
+- <code><a href="./src/resources/agents/files.ts">FileDeleteResponse</a></code>
+- <code><a href="./src/resources/agents/files.ts">FileCancelPendingResponse</a></code>
+- <code><a href="./src/resources/agents/files.ts">FileConfirmResponse</a></code>
+- <code><a href="./src/resources/agents/files.ts">FileListAllResponse</a></code>
+- <code><a href="./src/resources/agents/files.ts">FileUploadURLResponse</a></code>
 
 Methods:
 
+- <code title="patch /agents/files/{fileId}">client.agents.files.<a href="./src/resources/agents/files.ts">update</a>(fileID, { ...params }) -> FileUpdateResponse</code>
 - <code title="get /agents/{agentId}/files">client.agents.files.<a href="./src/resources/agents/files.ts">list</a>(agentID, { ...params }) -> FileListResponse</code>
+- <code title="delete /agents/files/{fileId}">client.agents.files.<a href="./src/resources/agents/files.ts">delete</a>(fileID) -> FileDeleteResponse</code>
+- <code title="delete /agents/files/{fileId}/pending">client.agents.files.<a href="./src/resources/agents/files.ts">cancelPending</a>(fileID) -> FileCancelPendingResponse</code>
+- <code title="post /agents/files/{fileId}/confirm">client.agents.files.<a href="./src/resources/agents/files.ts">confirm</a>(fileID) -> FileConfirmResponse</code>
+- <code title="get /agents/files/{fileId}/download">client.agents.files.<a href="./src/resources/agents/files.ts">download</a>(fileID) -> void</code>
+- <code title="get /agents/files">client.agents.files.<a href="./src/resources/agents/files.ts">listAll</a>({ ...params }) -> FileListAllResponse</code>
+- <code title="post /agents/files/upload-url">client.agents.files.<a href="./src/resources/agents/files.ts">uploadURL</a>({ ...params }) -> FileUploadURLResponse</code>
 
 ## Conversations
 
@@ -1029,10 +1469,35 @@ Methods:
 
 Types:
 
+- <code><a href="./src/resources/numbers/messages.ts">MessageDeletion</a></code>
 - <code><a href="./src/resources/numbers/messages.ts">MessageListResponse</a></code>
+- <code><a href="./src/resources/numbers/messages.ts">MessageDeleteResponse</a></code>
 - <code><a href="./src/resources/numbers/messages.ts">MessageSendResponse</a></code>
 
 Methods:
 
 - <code title="get /numbers/phones/{id}/messages">client.numbers.messages.<a href="./src/resources/numbers/messages.ts">list</a>(id, { ...params }) -> MessageListResponse</code>
+- <code title="delete /numbers/messages/{id}">client.numbers.messages.<a href="./src/resources/numbers/messages.ts">delete</a>(id) -> MessageDeleteResponse</code>
 - <code title="post /numbers/phones/{id}/messages">client.numbers.messages.<a href="./src/resources/numbers/messages.ts">send</a>(id, { ...params }) -> MessageSendResponse</code>
+
+# Store
+
+## Apps
+
+Types:
+
+- <code><a href="./src/resources/store/apps.ts">AppListResponse</a></code>
+
+Methods:
+
+- <code title="get /store/apps">client.store.apps.<a href="./src/resources/store/apps.ts">list</a>({ ...params }) -> AppListResponse</code>
+
+## Requests
+
+Types:
+
+- <code><a href="./src/resources/store/requests.ts">RequestCreateResponse</a></code>
+
+Methods:
+
+- <code title="post /store/requests">client.store.requests.<a href="./src/resources/store/requests.ts">create</a>({ ...params }) -> RequestCreateResponse</code>
