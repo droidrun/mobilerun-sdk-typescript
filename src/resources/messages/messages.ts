@@ -10,6 +10,7 @@ import {
   ConversationMarkReadResponse,
   Conversations,
 } from './conversations';
+import * as NumbersMessagesAPI from '../numbers/messages';
 import { APIPromise } from '../../core/api-promise';
 import { RequestOptions } from '../../internal/request-options';
 import { path } from '../../internal/utils/path';
@@ -46,11 +47,28 @@ export namespace MessageRetrieveResponse {
   export interface Data {
     id: string;
 
+    /**
+     * The message a reaction targets; null when it is not a reaction or that message
+     * is not stored.
+     */
+    associatedMessageId: string | null;
+
     body: string | null;
+
+    /**
+     * Channel the message came over, as reported by the phone or line; null when
+     * unknown.
+     */
+    channel: 'sms' | 'rcs' | 'imessage' | null;
 
     classification: Data.Classification | null;
 
     createdAt: string;
+
+    /**
+     * Progress of a requested delete; `null` when no delete was requested.
+     */
+    deletion: NumbersMessagesAPI.MessageDeletion | null;
 
     deliveryStatus: string | null;
 
@@ -58,7 +76,22 @@ export namespace MessageRetrieveResponse {
 
     direction: 'inbound' | 'outbound';
 
+    /**
+     * When the message was last edited on the phone; null when never edited.
+     */
+    editedAt: string | null;
+
     esimId: string | null;
+
+    /**
+     * Whether the phone reports attachments on the message; null when unknown.
+     */
+    hasAttachments: boolean | null;
+
+    /**
+     * message, or reaction (tapback, emoji) to the message in associatedMessageId.
+     */
+    kind: 'message' | 'reaction';
 
     occurredAt: string;
 
@@ -69,6 +102,18 @@ export namespace MessageRetrieveResponse {
     providerCode: string | null;
 
     /**
+     * The message this one replies to; null when it is not a reply or that message is
+     * not stored.
+     */
+    replyToMessageId: string | null;
+
+    /**
+     * When the message was retracted on the phone; null when not retracted. The body
+     * stays.
+     */
+    retractedAt: string | null;
+
+    /**
      * Message status. Outbound messages move queued → sending → sent, or end at
      * failed. `sent` means the mobile network accepted the message and is the final
      * success status. `delivered` and `sent_unconfirmed` are kept for compatibility;
@@ -76,6 +121,12 @@ export namespace MessageRetrieveResponse {
      */
     status:
       'received' | 'queued' | 'claimed' | 'sending' | 'sent' | 'sent_unconfirmed' | 'delivered' | 'failed';
+
+    /**
+     * The phone's own conversation id; only meaningful for messages of the same phone
+     * line.
+     */
+    threadRef: string | null;
   }
 
   export namespace Data {
@@ -95,11 +146,28 @@ export namespace MessageListResponse {
   export interface Item {
     id: string;
 
+    /**
+     * The message a reaction targets; null when it is not a reaction or that message
+     * is not stored.
+     */
+    associatedMessageId: string | null;
+
     body: string | null;
+
+    /**
+     * Channel the message came over, as reported by the phone or line; null when
+     * unknown.
+     */
+    channel: 'sms' | 'rcs' | 'imessage' | null;
 
     classification: Item.Classification | null;
 
     createdAt: string;
+
+    /**
+     * Progress of a requested delete; `null` when no delete was requested.
+     */
+    deletion: NumbersMessagesAPI.MessageDeletion | null;
 
     deliveryStatus: string | null;
 
@@ -107,7 +175,22 @@ export namespace MessageListResponse {
 
     direction: 'inbound' | 'outbound';
 
+    /**
+     * When the message was last edited on the phone; null when never edited.
+     */
+    editedAt: string | null;
+
     esimId: string | null;
+
+    /**
+     * Whether the phone reports attachments on the message; null when unknown.
+     */
+    hasAttachments: boolean | null;
+
+    /**
+     * message, or reaction (tapback, emoji) to the message in associatedMessageId.
+     */
+    kind: 'message' | 'reaction';
 
     occurredAt: string;
 
@@ -118,6 +201,18 @@ export namespace MessageListResponse {
     providerCode: string | null;
 
     /**
+     * The message this one replies to; null when it is not a reply or that message is
+     * not stored.
+     */
+    replyToMessageId: string | null;
+
+    /**
+     * When the message was retracted on the phone; null when not retracted. The body
+     * stays.
+     */
+    retractedAt: string | null;
+
+    /**
      * Message status. Outbound messages move queued → sending → sent, or end at
      * failed. `sent` means the mobile network accepted the message and is the final
      * success status. `delivered` and `sent_unconfirmed` are kept for compatibility;
@@ -125,6 +220,12 @@ export namespace MessageListResponse {
      */
     status:
       'received' | 'queued' | 'claimed' | 'sending' | 'sent' | 'sent_unconfirmed' | 'delivered' | 'failed';
+
+    /**
+     * The phone's own conversation id; only meaningful for messages of the same phone
+     * line.
+     */
+    threadRef: string | null;
   }
 
   export namespace Item {
