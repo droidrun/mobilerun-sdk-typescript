@@ -9,6 +9,7 @@ export {
   type FunctionRetrieveResponse,
   type FunctionUpdateResponse,
   type FunctionListResponse,
+  type FunctionRuntimesResponse,
   type FunctionSourceResponse,
   type FunctionCreateParams,
   type FunctionUpdateParams,

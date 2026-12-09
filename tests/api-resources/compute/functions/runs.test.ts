@@ -26,6 +26,7 @@ describe('resource runs', () => {
   test.skip('create: required and optional params', async () => {
     const response = await client.compute.functions.runs.create('550e8400-e29b-41d4-a716-446655440000', {
       input: { foo: 'bar' },
+      deviceId: '182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e',
       timeoutS: 1,
       version: 'latest',
       waitS: 0,
