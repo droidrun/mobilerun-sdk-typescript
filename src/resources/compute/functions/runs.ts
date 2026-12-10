@@ -35,6 +35,15 @@ export namespace RunCreateResponse {
   export interface Data {
     id: string;
 
+    /**
+     * The Files the function registered as artifacts so far, in registration order;
+     * once the run ended, its uploaded log follows when files-api lists it as an
+     * artifact. Final once the run ended.
+     */
+    artifacts: Array<Data.Artifact>;
+
+    deviceId: string | null;
+
     durationMs: number | null;
 
     endedAt: string | null;
@@ -44,9 +53,11 @@ export namespace RunCreateResponse {
       | 'input_invalid'
       | 'timeout'
       | 'cancelled'
+      | 'device_lease_lost'
       | 'sandbox_lost'
       | 'sandbox_start_failed'
       | 'function_not_found'
+      | 'consent_required'
       | 'internal_error'
       | 'output_invalid'
       | 'result_too_large'
@@ -59,7 +70,20 @@ export namespace RunCreateResponse {
 
     input: { [key: string]: unknown };
 
+    /**
+     * The stored full log, as files-api describes it. Null when the run has no stored
+     * log file; on start and cancel also when file metadata was temporarily
+     * unavailable.
+     */
+    logFile: Data.LogFile | null;
+
+    /**
+     * Log readiness is independent of run completion. Pending logs have no download
+     * link until stored.
+     */
     logs: 'none' | 'pending' | 'available' | 'gone';
+
+    marketplace: boolean;
 
     outcome: 'succeeded' | 'partial' | 'failed' | null;
 
@@ -67,7 +91,11 @@ export namespace RunCreateResponse {
 
     startedAt: string | null;
 
-    status: 'running' | 'done' | 'failed';
+    /**
+     * Cancellation is terminal only once confirmed; a cancellation request alone
+     * remains running.
+     */
+    status: 'running' | 'done' | 'failed' | 'cancelled';
 
     stderr: string;
 
@@ -83,6 +111,71 @@ export namespace RunCreateResponse {
   }
 
   export namespace Data {
+    export interface Artifact {
+      fileId: string;
+
+      /**
+       * files-api's artifact kind of the File (`output`, `screenshot`, `recording`,
+       * `log`).
+       */
+      kind: string;
+    }
+
+    /**
+     * The stored full log, as files-api describes it. Null when the run has no stored
+     * log file; on start and cancel also when file metadata was temporarily
+     * unavailable.
+     */
+    export interface LogFile {
+      id: string;
+
+      attachedTo: LogFile.AttachedTo | null;
+
+      billed: boolean;
+
+      createdAt: string;
+
+      createdBy: string | null;
+
+      /**
+       * Whether the owner may delete this File through DELETE /files/{id}
+       */
+      deletable: boolean;
+
+      deletedAt: string | null;
+
+      deleteReason: 'expired' | 'user' | 'resource' | 'abandoned' | null;
+
+      expiresAt: string | null;
+
+      filename: string;
+
+      md5: string | null;
+
+      mimeType: string;
+
+      /**
+       * Purpose name, see the purposes list.
+       */
+      purpose: string;
+
+      sizeBytes: number;
+
+      source: 'user' | 'agent' | 'workflow' | 'system';
+
+      status: 'pending' | 'ready' | 'deleting' | 'deleted';
+
+      url: string;
+    }
+
+    export namespace LogFile {
+      export interface AttachedTo {
+        id: string;
+
+        type: string;
+      }
+    }
+
     export interface UnionMember0 {
       expiresAt: string;
 
@@ -112,6 +205,8 @@ export namespace RunListResponse {
     export interface Item {
       id: string;
 
+      deviceId: string | null;
+
       durationMs: number | null;
 
       endedAt: string | null;
@@ -121,9 +216,11 @@ export namespace RunListResponse {
         | 'input_invalid'
         | 'timeout'
         | 'cancelled'
+        | 'device_lease_lost'
         | 'sandbox_lost'
         | 'sandbox_start_failed'
         | 'function_not_found'
+        | 'consent_required'
         | 'internal_error'
         | 'output_invalid'
         | 'result_too_large'
@@ -134,13 +231,21 @@ export namespace RunListResponse {
 
       functionId: string;
 
+      /**
+       * Log readiness is independent of run completion. Pending logs have no download
+       * link until stored.
+       */
       logs: 'none' | 'pending' | 'available' | 'gone';
 
       outcome: 'succeeded' | 'partial' | 'failed' | null;
 
       startedAt: string | null;
 
-      status: 'running' | 'done' | 'failed';
+      /**
+       * Cancellation is terminal only once confirmed; a cancellation request alone
+       * remains running.
+       */
+      status: 'running' | 'done' | 'failed' | 'cancelled';
 
       usedSeconds: number | null;
 
@@ -168,6 +273,8 @@ export namespace RunListResponse {
 export interface RunCreateParams {
   input: { [key: string]: unknown };
 
+  deviceId?: string;
+
   /**
    * Omitted: 300 s.
    */
@@ -190,7 +297,11 @@ export interface RunListParams {
 
   pageSize?: number;
 
-  status?: 'running' | 'done' | 'failed';
+  /**
+   * Cancellation is terminal only once confirmed; a cancellation request alone
+   * remains running.
+   */
+  status?: 'running' | 'done' | 'failed' | 'cancelled';
 }
 
 export declare namespace Runs {
