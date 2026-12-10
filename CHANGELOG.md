@@ -1,5 +1,24 @@
 # Changelog
 
+## [6.5.0](https://github.com/droidrun/mobilerun-sdk-typescript/compare/v6.4.0...v6.5.0) (2026-12-10)
+
+
+### Features
+
+* **docs:** enable go code samples ([68291b7](https://github.com/droidrun/mobilerun-sdk-typescript/commit/68291b71bc697648c3b1eaa7dd9af855593b0c24))
+* **sdk:** routines and files objects ([45c1c4a](https://github.com/droidrun/mobilerun-sdk-typescript/commit/45c1c4a52e4457df2c0cd056876bc89037b33837))
+
+
+### Chores
+
+* release 6.5.0 ([6d5df88](https://github.com/droidrun/mobilerun-sdk-typescript/commit/6d5df88b72dcc0c68a2e396a193f66becc4eb83f))
+* **sdk:** regenerate from 557a1e1 ([7fa07f4](https://github.com/droidrun/mobilerun-sdk-typescript/commit/7fa07f4a0a9bed15c97acc726afd3537e7d7b634))
+
+
+### Documentation
+
+* **examples:** call the unit device credits ([3f46ec1](https://github.com/droidrun/mobilerun-sdk-typescript/commit/3f46ec10480438a7c0ed948a1ec708c769ee595c))
+
 ## [6.4.0](https://github.com/droidrun/mobilerun-sdk-typescript/compare/v6.3.2...v6.4.0) (2026-11-25)
 
 
