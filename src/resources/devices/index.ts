@@ -40,6 +40,7 @@ export {
   type DeviceRetrieveCapabilitiesResponse,
   type DeviceSetNameResponse,
   type DeviceSummaryResponse,
+  type DeviceUpdateIdleTimeoutResponse,
   type DeviceWaitReadyResponse,
   type DeviceCreateParams,
   type DeviceListParams,
@@ -48,6 +49,7 @@ export {
   type DeviceSetNameParams,
   type DeviceSummaryParams,
   type DeviceTerminateParams,
+  type DeviceUpdateIdleTimeoutParams,
 } from './devices';
 export {
   Esim,
@@ -70,6 +72,12 @@ export {
   type FileDownloadParams,
   type FileUploadParams,
 } from './files';
+export {
+  IdleTimeout,
+  type IdleTimeoutRetrieveResponse,
+  type IdleTimeoutUpdateResponse,
+  type IdleTimeoutUpdateParams,
+} from './idle-timeout';
 export {
   Keyboard,
   type KeyboardClearParams,
@@ -115,12 +123,14 @@ export {
 export {
   Recordings,
   type RecordingListResponse,
+  type RecordingListAllResponse,
   type RecordingScreenshotsResponse,
   type RecordingStartResponse,
   type RecordingStatusResponse,
   type RecordingStopResponse,
   type RecordingListParams,
   type RecordingDeleteParams,
+  type RecordingListAllParams,
   type RecordingScreenshotsParams,
   type RecordingStartParams,
   type RecordingStatusParams,
@@ -132,10 +142,14 @@ export {
   Screenshots,
   type ScreenshotListResponse,
   type ScreenshotCaptureResponse,
+  type ScreenshotListAllResponse,
+  type ScreenshotSaveResponse,
   type ScreenshotListParams,
   type ScreenshotDeleteParams,
   type ScreenshotCaptureParams,
   type ScreenshotImageParams,
+  type ScreenshotListAllParams,
+  type ScreenshotSaveParams,
 } from './screenshots';
 export {
   State,
