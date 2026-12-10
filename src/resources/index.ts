@@ -1,6 +1,7 @@
 // File generated from our OpenAPI spec by Stainless. See CONTRIBUTING.md for details.
 
 export * from './shared';
+export { AI } from './ai/ai';
 export {
   Agents,
   type AgentCreateResponse,
@@ -52,15 +53,10 @@ export {
 } from './devices/devices';
 export {
   Files,
-  type FileUpdateResponse,
+  type FileRetrieveResponse,
   type FileListResponse,
-  type FileDeleteResponse,
-  type FileCancelPendingResponse,
-  type FileConfirmResponse,
-  type FileUploadURLResponse,
-  type FileUpdateParams,
+  type FileUsageResponse,
   type FileListParams,
-  type FileUploadURLParams,
 } from './files';
 export { Identity, type IdentityMeResponse } from './identity';
 export {
@@ -81,6 +77,7 @@ export {
   type MailboxOtpParams,
   type MailboxRestartParams,
 } from './mailboxes/mailboxes';
+export { Marketplace } from './marketplace/marketplace';
 export {
   Messages,
   type MessageRetrieveResponse,
@@ -122,6 +119,34 @@ export {
   type RoutineFileDeleteManyParams,
   type RoutineFileListFoldersParams,
 } from './routine-files';
+export {
+  Routines,
+  type RoutineCreateResponse,
+  type RoutineRetrieveResponse,
+  type RoutineUpdateResponse,
+  type RoutineListResponse,
+  type RoutineDeleteResponse,
+  type RoutineActivateResponse,
+  type RoutineCapacityResponse,
+  type RoutineCloneResponse,
+  type RoutineDryRunResponse,
+  type RoutineRunResponse,
+  type RoutineTemplateContextResponse,
+  type RoutineUnblockResponse,
+  type RoutineValidateResponse,
+  type RoutineVerifyResponse,
+  type RoutineCreateParams,
+  type RoutineUpdateParams,
+  type RoutineListParams,
+  type RoutineActivateParams,
+  type RoutineCapacityParams,
+  type RoutineCloneParams,
+  type RoutineDryRunParams,
+  type RoutineRunParams,
+  type RoutineTemplateContextParams,
+  type RoutineValidateParams,
+  type RoutineVerifyParams,
+} from './routines/routines';
 export { Store } from './store/store';
 export { StreamTokens, type StreamTokenCreateResponse, type StreamTokenCreateParams } from './stream-tokens';
 export {

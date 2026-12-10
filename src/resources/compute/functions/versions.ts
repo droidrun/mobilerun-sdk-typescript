@@ -23,7 +23,7 @@ export class Versions extends APIResource {
    * Get an exact version
    */
   retrieve(
-    version: number,
+    version: 'latest' | number,
     params: VersionRetrieveParams,
     options?: RequestOptions,
   ): APIPromise<VersionRetrieveResponse> {
@@ -55,14 +55,26 @@ export class Versions extends APIResource {
 }
 
 export interface VersionCreateResponse {
-  data: VersionCreateResponse.Data | null;
+  data: VersionCreateResponse.Data;
 }
 
 export namespace VersionCreateResponse {
   export interface Data {
     apiKey: Data.Permissions | Data.Full;
 
+    /**
+     * SHA-256 of the RFC 8785 contract (apiKey, datasetKey, inputSchema, manifest,
+     * outputKind, outputSchema, requires); null until the version is ready.
+     */
+    contractSha256: string | null;
+
     createdAt: string;
+
+    /**
+     * The stored source of this version, as files-api describes it; null when there is
+     * none.
+     */
+    file: Data.File | null;
 
     functionId: string;
 
@@ -72,14 +84,32 @@ export namespace VersionCreateResponse {
 
     manifest: Data.Manifest;
 
+    /**
+     * SHA-256 of the manifest in A1 v2 canonical bytes (code-point key order, ASCII).
+     */
+    manifestSha256: string;
+
     outputKind: string | null;
 
     outputSchema: { [key: string]: unknown } | null;
 
+    /**
+     * What the function declares it needs; null for a version inspected by an older
+     * runtime.
+     */
+    requires: Data.Requires | null;
+
+    /**
+     * The runtime this version is pinned to; null for a version created before
+     * pinning.
+     */
     runtimeVersion: string | null;
 
     sha256: string;
 
+    /**
+     * @deprecated Deprecated: use file.sizeBytes.
+     */
     sizeBytes: number;
 
     status: 'pending_inspection' | 'ready' | 'rejected';
@@ -94,6 +124,60 @@ export namespace VersionCreateResponse {
 
     export interface Full {
       full: true;
+    }
+
+    /**
+     * The stored source of this version, as files-api describes it; null when there is
+     * none.
+     */
+    export interface File {
+      id: string;
+
+      attachedTo: File.AttachedTo | null;
+
+      billed: boolean;
+
+      createdAt: string;
+
+      createdBy: string | null;
+
+      /**
+       * Whether the owner may delete this File through DELETE /files/{id}
+       */
+      deletable: boolean;
+
+      deletedAt: string | null;
+
+      deleteReason: 'expired' | 'user' | 'resource' | 'abandoned' | null;
+
+      expiresAt: string | null;
+
+      filename: string;
+
+      md5: string | null;
+
+      mimeType: string;
+
+      /**
+       * Purpose name, see the purposes list.
+       */
+      purpose: string;
+
+      sizeBytes: number;
+
+      source: 'user' | 'agent' | 'workflow' | 'system';
+
+      status: 'pending' | 'ready' | 'deleting' | 'deleted';
+
+      url: string;
+    }
+
+    export namespace File {
+      export interface AttachedTo {
+        id: string;
+
+        type: string;
+      }
     }
 
     export interface InspectError {
@@ -139,18 +223,72 @@ export namespace VersionCreateResponse {
         packageName: string;
       }
     }
+
+    /**
+     * What the function declares it needs; null for a version inspected by an older
+     * runtime.
+     */
+    export interface Requires {
+      /**
+       * Package names of the vault credentials the function reads, sorted and unique.
+       */
+      credentials: Array<string>;
+
+      /**
+       * The function needs a device; a run without one is refused.
+       */
+      device: boolean;
+
+      /**
+       * The function uses a mailbox.
+       */
+      mailbox: boolean;
+
+      /**
+       * The function uses a proxy.
+       */
+      proxy: boolean;
+
+      /**
+       * The function starts tasks.
+       */
+      tasks: boolean;
+
+      /**
+       * The function calls the platform AI; usage is billed to the run organization.
+       */
+      ai?: boolean;
+
+      /**
+       * Label of the mailbox the function binds with binding(label=...); absent when it
+       * takes the owner's only mailbox or uses none.
+       */
+      mailboxLabel?: string;
+    }
   }
 }
 
 export interface VersionRetrieveResponse {
-  data: VersionRetrieveResponse.Data | null;
+  data: VersionRetrieveResponse.Data;
 }
 
 export namespace VersionRetrieveResponse {
   export interface Data {
     apiKey: Data.Permissions | Data.Full;
 
+    /**
+     * SHA-256 of the RFC 8785 contract (apiKey, datasetKey, inputSchema, manifest,
+     * outputKind, outputSchema, requires); null until the version is ready.
+     */
+    contractSha256: string | null;
+
     createdAt: string;
+
+    /**
+     * The stored source of this version, as files-api describes it; null when there is
+     * none.
+     */
+    file: Data.File | null;
 
     functionId: string;
 
@@ -160,14 +298,32 @@ export namespace VersionRetrieveResponse {
 
     manifest: Data.Manifest;
 
+    /**
+     * SHA-256 of the manifest in A1 v2 canonical bytes (code-point key order, ASCII).
+     */
+    manifestSha256: string;
+
     outputKind: string | null;
 
     outputSchema: { [key: string]: unknown } | null;
 
+    /**
+     * What the function declares it needs; null for a version inspected by an older
+     * runtime.
+     */
+    requires: Data.Requires | null;
+
+    /**
+     * The runtime this version is pinned to; null for a version created before
+     * pinning.
+     */
     runtimeVersion: string | null;
 
     sha256: string;
 
+    /**
+     * @deprecated Deprecated: use file.sizeBytes.
+     */
     sizeBytes: number;
 
     status: 'pending_inspection' | 'ready' | 'rejected';
@@ -182,6 +338,60 @@ export namespace VersionRetrieveResponse {
 
     export interface Full {
       full: true;
+    }
+
+    /**
+     * The stored source of this version, as files-api describes it; null when there is
+     * none.
+     */
+    export interface File {
+      id: string;
+
+      attachedTo: File.AttachedTo | null;
+
+      billed: boolean;
+
+      createdAt: string;
+
+      createdBy: string | null;
+
+      /**
+       * Whether the owner may delete this File through DELETE /files/{id}
+       */
+      deletable: boolean;
+
+      deletedAt: string | null;
+
+      deleteReason: 'expired' | 'user' | 'resource' | 'abandoned' | null;
+
+      expiresAt: string | null;
+
+      filename: string;
+
+      md5: string | null;
+
+      mimeType: string;
+
+      /**
+       * Purpose name, see the purposes list.
+       */
+      purpose: string;
+
+      sizeBytes: number;
+
+      source: 'user' | 'agent' | 'workflow' | 'system';
+
+      status: 'pending' | 'ready' | 'deleting' | 'deleted';
+
+      url: string;
+    }
+
+    export namespace File {
+      export interface AttachedTo {
+        id: string;
+
+        type: string;
+      }
     }
 
     export interface InspectError {
@@ -226,6 +436,48 @@ export namespace VersionRetrieveResponse {
 
         packageName: string;
       }
+    }
+
+    /**
+     * What the function declares it needs; null for a version inspected by an older
+     * runtime.
+     */
+    export interface Requires {
+      /**
+       * Package names of the vault credentials the function reads, sorted and unique.
+       */
+      credentials: Array<string>;
+
+      /**
+       * The function needs a device; a run without one is refused.
+       */
+      device: boolean;
+
+      /**
+       * The function uses a mailbox.
+       */
+      mailbox: boolean;
+
+      /**
+       * The function uses a proxy.
+       */
+      proxy: boolean;
+
+      /**
+       * The function starts tasks.
+       */
+      tasks: boolean;
+
+      /**
+       * The function calls the platform AI; usage is billed to the run organization.
+       */
+      ai?: boolean;
+
+      /**
+       * Label of the mailbox the function binds with binding(label=...); absent when it
+       * takes the owner's only mailbox or uses none.
+       */
+      mailboxLabel?: string;
     }
   }
 }
@@ -236,7 +488,7 @@ export interface VersionListResponse {
 
 export namespace VersionListResponse {
   export interface Data {
-    items: Array<Data.Item | null>;
+    items: Array<Data.Item>;
 
     pagination: Shared.Pagination;
   }
@@ -245,7 +497,19 @@ export namespace VersionListResponse {
     export interface Item {
       apiKey: Item.Permissions | Item.Full;
 
+      /**
+       * SHA-256 of the RFC 8785 contract (apiKey, datasetKey, inputSchema, manifest,
+       * outputKind, outputSchema, requires); null until the version is ready.
+       */
+      contractSha256: string | null;
+
       createdAt: string;
+
+      /**
+       * The stored source of this version, as files-api describes it; null when there is
+       * none.
+       */
+      file: Item.File | null;
 
       functionId: string;
 
@@ -255,14 +519,32 @@ export namespace VersionListResponse {
 
       manifest: Item.Manifest;
 
+      /**
+       * SHA-256 of the manifest in A1 v2 canonical bytes (code-point key order, ASCII).
+       */
+      manifestSha256: string;
+
       outputKind: string | null;
 
       outputSchema: { [key: string]: unknown } | null;
 
+      /**
+       * What the function declares it needs; null for a version inspected by an older
+       * runtime.
+       */
+      requires: Item.Requires | null;
+
+      /**
+       * The runtime this version is pinned to; null for a version created before
+       * pinning.
+       */
       runtimeVersion: string | null;
 
       sha256: string;
 
+      /**
+       * @deprecated Deprecated: use file.sizeBytes.
+       */
       sizeBytes: number;
 
       status: 'pending_inspection' | 'ready' | 'rejected';
@@ -277,6 +559,60 @@ export namespace VersionListResponse {
 
       export interface Full {
         full: true;
+      }
+
+      /**
+       * The stored source of this version, as files-api describes it; null when there is
+       * none.
+       */
+      export interface File {
+        id: string;
+
+        attachedTo: File.AttachedTo | null;
+
+        billed: boolean;
+
+        createdAt: string;
+
+        createdBy: string | null;
+
+        /**
+         * Whether the owner may delete this File through DELETE /files/{id}
+         */
+        deletable: boolean;
+
+        deletedAt: string | null;
+
+        deleteReason: 'expired' | 'user' | 'resource' | 'abandoned' | null;
+
+        expiresAt: string | null;
+
+        filename: string;
+
+        md5: string | null;
+
+        mimeType: string;
+
+        /**
+         * Purpose name, see the purposes list.
+         */
+        purpose: string;
+
+        sizeBytes: number;
+
+        source: 'user' | 'agent' | 'workflow' | 'system';
+
+        status: 'pending' | 'ready' | 'deleting' | 'deleted';
+
+        url: string;
+      }
+
+      export namespace File {
+        export interface AttachedTo {
+          id: string;
+
+          type: string;
+        }
       }
 
       export interface InspectError {
@@ -322,6 +658,48 @@ export namespace VersionListResponse {
           packageName: string;
         }
       }
+
+      /**
+       * What the function declares it needs; null for a version inspected by an older
+       * runtime.
+       */
+      export interface Requires {
+        /**
+         * Package names of the vault credentials the function reads, sorted and unique.
+         */
+        credentials: Array<string>;
+
+        /**
+         * The function needs a device; a run without one is refused.
+         */
+        device: boolean;
+
+        /**
+         * The function uses a mailbox.
+         */
+        mailbox: boolean;
+
+        /**
+         * The function uses a proxy.
+         */
+        proxy: boolean;
+
+        /**
+         * The function starts tasks.
+         */
+        tasks: boolean;
+
+        /**
+         * The function calls the platform AI; usage is billed to the run organization.
+         */
+        ai?: boolean;
+
+        /**
+         * Label of the mailbox the function binds with binding(label=...); absent when it
+         * takes the owner's only mailbox or uses none.
+         */
+        mailboxLabel?: string;
+      }
     }
   }
 }
@@ -332,6 +710,12 @@ export interface VersionCreateParams {
   apiKey?: VersionCreateParams.Permissions | VersionCreateParams.Full;
 
   manifest?: VersionCreateParams.Manifest;
+
+  /**
+   * Runtime to pin the new version to; see GET /compute/functions/runtimes. Omit it
+   * to use the default runtime.
+   */
+  runtimeVersion?: string;
 }
 
 export namespace VersionCreateParams {
