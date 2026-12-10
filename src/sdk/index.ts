@@ -4622,8 +4622,8 @@ export class Device {
         this.info = result;
         this.infoRoot = '';
         const state = result['state'];
-        if ((['stopped'] as readonly string[]).includes(state)) return { done: true, result };
-        if ((['terminate', 'terminated'] as readonly string[]).includes(state))
+        if ((['stopped'] as readonly unknown[]).includes(state)) return { done: true, result };
+        if ((['terminate', 'terminated'] as readonly unknown[]).includes(state))
           throw new WaitFailureError(result);
         return { done: false, result };
       },
@@ -4859,10 +4859,10 @@ export class Recording {
         this.info = result;
         this.infoRoot = '';
         const state = result['status'];
-        if ((['completed'] as readonly string[]).includes(state)) return { done: true, result };
+        if ((['completed'] as readonly unknown[]).includes(state)) return { done: true, result };
         if (
-          (['failed', 'expired'] as readonly string[]).includes(state) ||
-          !(['recording', 'uploading'] as readonly string[]).includes(state)
+          (['failed', 'expired'] as readonly unknown[]).includes(state) ||
+          !(['recording', 'uploading'] as readonly unknown[]).includes(state)
         )
           throw new WaitFailureError(result);
         return { done: false, result };
@@ -5330,10 +5330,10 @@ export class Run {
         this.info = result;
         this.infoRoot = 'data';
         const state = result['data']['status'];
-        if ((['done'] as readonly string[]).includes(state)) return { done: true, result };
+        if ((['done'] as readonly unknown[]).includes(state)) return { done: true, result };
         if (
-          (['failed', 'cancelled'] as readonly string[]).includes(state) ||
-          !(['running'] as readonly string[]).includes(state)
+          (['failed', 'cancelled'] as readonly unknown[]).includes(state) ||
+          !(['running'] as readonly unknown[]).includes(state)
         )
           throw new WaitFailureError(result);
         return { done: false, result };
@@ -5359,10 +5359,10 @@ export class Run {
         this.info = result;
         this.infoRoot = 'data';
         const state = result['data']['logs'];
-        if ((['available'] as readonly string[]).includes(state)) return { done: true, result };
+        if ((['available'] as readonly unknown[]).includes(state)) return { done: true, result };
         if (
-          (['none', 'gone'] as readonly string[]).includes(state) ||
-          !(['pending'] as readonly string[]).includes(state)
+          (['none', 'gone'] as readonly unknown[]).includes(state) ||
+          !(['pending'] as readonly unknown[]).includes(state)
         )
           throw new WaitFailureError(result);
         return { done: false, result };
@@ -5979,10 +5979,10 @@ export class Task<T = never> {
         this.info = result;
         this.infoRoot = '';
         const state = result['status'];
-        if ((['completed'] as readonly string[]).includes(state)) return { done: true, result };
+        if ((['completed'] as readonly unknown[]).includes(state)) return { done: true, result };
         if (
-          (['failed', 'cancelled'] as readonly string[]).includes(state) ||
-          !(['prepared', 'queued', 'created', 'running', 'cancelling'] as readonly string[]).includes(state)
+          (['failed', 'cancelled'] as readonly unknown[]).includes(state) ||
+          !(['prepared', 'queued', 'created', 'running', 'cancelling'] as readonly unknown[]).includes(state)
         )
           throw new WaitFailureError(result);
         return { done: false, result };
@@ -7463,6 +7463,32 @@ export class RoutineRun {
     return result._thenUnwrap((info) => new RoutineRun(this.api, info['data']['id'], info, false, 'data'));
   }
 
+  /** Wait for the declared success condition; failure raises with the last response. */
+  wait(options: WaitOptions = {}): Promise<RoutinesRunsAPI.RunRetrieveResponse> {
+    return waitFor(
+      options,
+      600000,
+      1000,
+      async (signal, timeout) => {
+        const requestOptions: RequestOptions = { ...options, signal, timeout, maxRetries: 0 };
+        const result = await this.api.routines.runs.retrieve(
+          this.id,
+          {},
+          boundOptions(requestOptions, [{ name: 'executionId', location: 'path', value: this.id }]),
+        );
+        this.info = result;
+        this.infoRoot = 'data';
+        const state = result['data']['status'];
+        if ((['success'] as readonly unknown[]).includes(state)) return { done: true, result };
+        if ((['failed', 'cancelled', 'skipped', 'invalid'] as readonly unknown[]).includes(state))
+          throw new WaitFailureError(result);
+        return { done: false, result };
+      },
+      retryPoll,
+      30000,
+    );
+  }
+
   async [Symbol.asyncDispose](): Promise<void> {}
 }
 
@@ -7606,10 +7632,10 @@ export class RoutineBatch {
         this.info = result;
         this.infoRoot = 'data';
         const state = result['data']['status'];
-        if ((['succeeded'] as readonly string[]).includes(state)) return { done: true, result };
+        if ((['succeeded'] as readonly unknown[]).includes(state)) return { done: true, result };
         if (
-          (['failed', 'cancelled'] as readonly string[]).includes(state) ||
-          !(['pending', 'running', 'suspended'] as readonly string[]).includes(state)
+          (['failed', 'cancelled'] as readonly unknown[]).includes(state) ||
+          !(['pending', 'running', 'suspended'] as readonly unknown[]).includes(state)
         )
           throw new WaitFailureError(result);
         return { done: false, result };
@@ -8204,11 +8230,11 @@ export class PhoneNumber {
         this.info = result;
         this.infoRoot = 'data';
         const state = result['data']['state'];
-        if ((['active', 'cancel_scheduled'] as readonly string[]).includes(state))
+        if ((['active', 'cancel_scheduled'] as readonly unknown[]).includes(state))
           return { done: true, result };
         if (
-          (['expired', 'failed', 'awaiting_payment'] as readonly string[]).includes(state) ||
-          !(['provisioning'] as readonly string[]).includes(state)
+          (['expired', 'failed', 'awaiting_payment'] as readonly unknown[]).includes(state) ||
+          !(['provisioning'] as readonly unknown[]).includes(state)
         )
           throw new WaitFailureError(result);
         return { done: false, result };
