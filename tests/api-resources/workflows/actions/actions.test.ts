@@ -109,7 +109,7 @@ describe('resource actions', () => {
           pageSize: 1,
           profile: 'agent_routine',
           search: 'x',
-          service: 'tasks_api',
+          service: 'service',
         },
         { path: '/_stainless_unknown_path' },
       ),
