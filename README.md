@@ -162,7 +162,7 @@ Object purchase methods keep the API's own operation name:
 
 ### Upload an app
 
-Uploading uses storage quota and may incur storage charges. A string upload input always names a local file path. Paths stream from disk with a measured Content-Length; bytes and blobs can specify a filename and content type with `{ data, filename, contentType }`. Agent files upload through the raw flow: `agents.files.uploadUrl` returns a signed URL and headers, send the bytes with an HTTP PUT, then call `agents.files.confirm`. Cleanup runs best-effort only for definite failures before confirmation; ambiguous confirm failures and failures after successful confirmation do not mark the upload failed; `UploadError.cause` retains the original failure.
+Uploading uses storage quota and may incur storage charges. A string upload input always names a local file path. Paths stream from disk with a measured Content-Length; bytes and blobs can specify a filename and content type with `{ data, filename, contentType }`. Agent files upload through the raw flow: `agents.files.uploadURL` returns a signed URL and headers, send the bytes with an HTTP PUT, then call `agents.files.confirm`. Cleanup runs best-effort only for definite failures before confirmation; ambiguous confirm failures and failures after successful confirmation do not mark the upload failed; `UploadError.cause` retains the original failure.
 
 ```ts
 import { MobilerunSDK } from '@mobilerun/sdk';
