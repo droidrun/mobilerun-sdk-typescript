@@ -111,6 +111,7 @@ export function nextObjectPage(
   total: number | undefined,
   requested: number | string | undefined,
 ): number | undefined {
+  if (requested === undefined) requested = 1;
   if (
     typeof requested !== 'number' ||
     !Number.isInteger(requested) ||
@@ -142,10 +143,8 @@ export function pageRequestOptions(
   page: number | string | undefined,
   query: Record<string, unknown>,
 ): RequestOptions {
-  return {
-    ...options,
-    query: { ...query, ...(options?.query as Record<string, unknown> | undefined), [name]: page },
-  };
+  const caller = options?.query as Record<string, unknown> | undefined;
+  return { ...options, query: { ...query, ...caller, ...(page === undefined ? {} : { [name]: page }) } };
 }
 
 export function createRequestOptions(
