@@ -69,8 +69,13 @@ export class Proxies extends APIResource {
    * checked to work; its credentials and country stay the same, its exit IP changes.
    * Intended for callers that are about to depend on the proxy (e.g. while
    * provisioning a phone). After `rotated`, the gateway uses the new session within
-   * about 30 seconds. A `refused` or `unreachable` result is not an error: the
-   * response describes the proxy's state.
+   * about 30 seconds. For a proxy in a rotating (shared) pool, the check probes the
+   * exit the proxy shares with others: a refusal that a second probe confirms moves
+   * the proxy, and every proxy sharing that exit, to another exit and answers
+   * `rotated`; the next connection uses the new exit, and connections still open on
+   * the old one are closed. A dedicated proxy is only checked, never moved. A
+   * `refused` or `unreachable` result is not an error: the response describes the
+   * proxy's state.
    */
   ensureHealthy(id: string, options?: RequestOptions): APIPromise<ProxyEnsureHealthyResponse> {
     return this._client.post(path`/connect/proxies/${id}/ensure-healthy`, options);
@@ -148,6 +153,15 @@ export interface ProxyRetrieveResponse {
    * paid or when no payment was required.
    */
   paymentUrl?: string | null;
+
+  /**
+   * Human-readable explanation, present only while the proxy is waiting on something
+   * that failed and is being retried automatically — for example a `checking` proxy
+   * whose checkout could not be created yet. Omitted once the retry succeeds or the
+   * proxy moves on. Plain text meant for the customer: escape it before rendering
+   * (never insert it as HTML), and do not parse it.
+   */
+  statusReason?: string;
 }
 
 /**
@@ -189,6 +203,15 @@ export interface ProxyUpdateResponse {
   username: string;
 
   billingMode?: 'included' | 'standalone_paid';
+
+  /**
+   * Human-readable explanation, present only while the proxy is waiting on something
+   * that failed and is being retried automatically — for example a `checking` proxy
+   * whose checkout could not be created yet. Omitted once the retry succeeds or the
+   * proxy moves on. Plain text meant for the customer: escape it before rendering
+   * (never insert it as HTML), and do not parse it.
+   */
+  statusReason?: string;
 }
 
 /**
@@ -243,6 +266,15 @@ export namespace ProxyListResponse {
     username: string;
 
     billingMode?: 'included' | 'standalone_paid';
+
+    /**
+     * Human-readable explanation, present only while the proxy is waiting on something
+     * that failed and is being retried automatically — for example a `checking` proxy
+     * whose checkout could not be created yet. Omitted once the retry succeeds or the
+     * proxy moves on. Plain text meant for the customer: escape it before rendering
+     * (never insert it as HTML), and do not parse it.
+     */
+    statusReason?: string;
   }
 
   /**
@@ -328,6 +360,15 @@ export interface ProxyBuyResponse {
    * paid or when no payment was required.
    */
   paymentUrl?: string | null;
+
+  /**
+   * Human-readable explanation, present only while the proxy is waiting on something
+   * that failed and is being retried automatically — for example a `checking` proxy
+   * whose checkout could not be created yet. Omitted once the retry succeeds or the
+   * proxy moves on. Plain text meant for the customer: escape it before rendering
+   * (never insert it as HTML), and do not parse it.
+   */
+  statusReason?: string;
 }
 
 export interface ProxyCheckoutResponse {
@@ -590,6 +631,12 @@ export interface ProxyListParams {
    * Number of items per page.
    */
   pageSize?: number;
+
+  /**
+   * Filter to proxies of these types. Repeat the parameter for several types
+   * (`?type=a&type=b`).
+   */
+  type?: Array<'dedicated_residential' | 'residential' | 'mobile'>;
 }
 
 export interface ProxyBuyParams {
@@ -599,6 +646,12 @@ export interface ProxyBuyParams {
   country: string;
 
   type: 'dedicated_residential' | 'residential' | 'mobile';
+
+  /**
+   * The traffic feature (tier) to serve and bill this proxy with. Omit to use the
+   * best tier the account has balance on.
+   */
+  feature?: string;
 
   /**
    * Display name for the proxy, up to 64 characters excluding surrounding
