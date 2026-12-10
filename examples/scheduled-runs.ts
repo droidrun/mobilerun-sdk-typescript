@@ -4,16 +4,13 @@ import type { ScheduledRunListResponse } from '@mobilerun/sdk/resources/routines
 
 // The raw list is one page per call; walk every page until the API reports no next page.
 async function findSchedule(
-  sdk: MobilerunSDK,
+  scheduledRuns: MobilerunSDK['api']['routines']['scheduledRuns'],
   flowId: string,
   match: (item: ScheduledRunListResponse['items'][number]) => boolean,
-  status?: 'scheduled' | 'all',
+  status?: 'all',
 ) {
   for (let page = 1; ; page++) {
-    const { items, pagination } = await sdk.api.routines.scheduledRuns.list(flowId, {
-      page,
-      ...(status ? { status } : {}),
-    });
+    const { items, pagination } = await scheduledRuns.list(flowId, status ? { page, status } : { page });
     const found = items.find(match);
     if (found || !pagination.hasNext) return found;
   }
@@ -27,7 +24,7 @@ export async function scheduledRuns(sdk: MobilerunSDK, flowId: string) {
   });
   let failed = false;
   try {
-    if (!(await findSchedule(sdk, flowId, (item) => item.id === schedule.id))) {
+    if (!(await findSchedule(scheduledRuns, flowId, (item) => item.id === schedule.id))) {
       throw new Error('Schedule missing from list');
     }
   } catch (error) {
@@ -43,7 +40,7 @@ export async function scheduledRuns(sdk: MobilerunSDK, flowId: string) {
     }
   }
   const item = await findSchedule(
-    sdk,
+    scheduledRuns,
     flowId,
     (entry) => entry.id === schedule.id && entry.status === 'cancelled',
     'all',
