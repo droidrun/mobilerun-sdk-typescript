@@ -249,12 +249,74 @@ export namespace RecordingScreenshotsResponse {
 
     capturedAt: string;
 
+    file: RecordingScreenshotsResponseItem.File | null;
+
+    /**
+     * @deprecated Deprecated: file.sizeBytes.
+     */
     sizeBytes: number;
 
     /**
-     * Presigned download URL, valid for 15 minutes.
+     * Deprecated: presigned URL, valid for 15 minutes.
      */
     url: string;
+
+    /**
+     * @deprecated Deprecated: use file.id.
+     */
+    fileId?: string;
+  }
+
+  export namespace RecordingScreenshotsResponseItem {
+    export interface File {
+      id: string;
+
+      attachedTo: File.AttachedTo | null;
+
+      billed: boolean;
+
+      createdAt: string;
+
+      createdBy: string | null;
+
+      /**
+       * Whether the owner may delete this File through DELETE /files/{id}
+       */
+      deletable: boolean;
+
+      deletedAt: string | null;
+
+      deleteReason: 'expired' | 'user' | 'resource' | 'abandoned' | null;
+
+      expiresAt: string | null;
+
+      filename: string;
+
+      md5: string | null;
+
+      mimeType: string;
+
+      /**
+       * Purpose name, see the purposes list.
+       */
+      purpose: string;
+
+      sizeBytes: number;
+
+      source: 'user' | 'agent' | 'workflow' | 'system';
+
+      status: 'pending' | 'ready' | 'deleting' | 'deleted';
+
+      url: string;
+    }
+
+    export namespace File {
+      export interface AttachedTo {
+        id: string;
+
+        type: string;
+      }
+    }
   }
 }
 

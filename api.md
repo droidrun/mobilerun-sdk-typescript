@@ -170,6 +170,7 @@ Types:
 - <code><a href="./src/resources/devices/devices.ts">DeviceFingerprintResponse</a></code>
 - <code><a href="./src/resources/devices/devices.ts">DeviceRetrieveCapabilitiesResponse</a></code>
 - <code><a href="./src/resources/devices/devices.ts">DeviceSetNameResponse</a></code>
+- <code><a href="./src/resources/devices/devices.ts">DeviceStateHistoryResponse</a></code>
 - <code><a href="./src/resources/devices/devices.ts">DeviceSummaryResponse</a></code>
 - <code><a href="./src/resources/devices/devices.ts">DeviceUpdateIdleTimeoutResponse</a></code>
 - <code><a href="./src/resources/devices/devices.ts">DeviceWaitReadyResponse</a></code>
@@ -186,6 +187,7 @@ Methods:
 - <code title="post /devices/{deviceId}/resume">client.devices.<a href="./src/resources/devices/devices.ts">resume</a>(deviceID) -> void</code>
 - <code title="get /devices/{deviceId}/capabilities">client.devices.<a href="./src/resources/devices/devices.ts">retrieveCapabilities</a>(deviceID) -> DeviceRetrieveCapabilitiesResponse</code>
 - <code title="put /devices/{deviceId}/name">client.devices.<a href="./src/resources/devices/devices.ts">setName</a>(deviceID, { ...params }) -> DeviceSetNameResponse</code>
+- <code title="get /devices/state-history">client.devices.<a href="./src/resources/devices/devices.ts">stateHistory</a>({ ...params }) -> DeviceStateHistoryResponse</code>
 - <code title="post /devices/{deviceId}/stop">client.devices.<a href="./src/resources/devices/devices.ts">stop</a>(deviceID) -> void</code>
 - <code title="get /devices/summary">client.devices.<a href="./src/resources/devices/devices.ts">summary</a>({ ...params }) -> DeviceSummaryResponse</code>
 - <code title="delete /devices/{deviceId}">client.devices.<a href="./src/resources/devices/devices.ts">terminate</a>(deviceID, { ...params }) -> void</code>

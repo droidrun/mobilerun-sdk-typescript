@@ -139,7 +139,11 @@ describe('resource screenshots', () => {
     await expect(
       client.devices.screenshots.save(
         'deviceId',
-        { retentionDays: 0, 'X-Device-Display-ID': 0 },
+        {
+          hideOverlay: true,
+          retentionDays: 0,
+          'X-Device-Display-ID': 0,
+        },
         { path: '/_stainless_unknown_path' },
       ),
     ).rejects.toThrow(Mobilerun.NotFoundError);

@@ -805,6 +805,18 @@ export class DeviceManager {
   }
 
   /**
+   * Returns state intervals and availability for the current owner within a window
+   * of up to 90 days.
+   */
+  stateHistory(
+    params: DevicesAPI.DeviceStateHistoryParams,
+    options?: RequestOptions,
+  ): APIPromise<DevicesAPI.DeviceStateHistoryResponse> {
+    const result = this.api.devices.stateHistory({ ...params }, options);
+    return result;
+  }
+
+  /**
    * Returns the total number of the user's devices and counts grouped by current
    * state and device type.
    */
@@ -869,8 +881,8 @@ export class SavedScreenshotManager {
 
   /**
    * Captures a PNG and returns a confirmed File. Idempotency-Key is required. Size
-   * and retention limits are enforced by the files service. Device or recording
-   * deletion does not delete this File. A retry returns the same File. If an
+   * and retention limits are enforced by the files service. Deleting a recording
+   * also deletes its saved screenshots. A retry returns the same File. If an
    * unuploaded capture has changed, use a new key to save the new screen.
    */
   save(
@@ -1862,11 +1874,12 @@ export class WebhookManager {
 
   /**
    * Creates a webhook subscription and an optional list of event types to subscribe
-   * to (defaults to all when omitted). `kind: "http"` (the default) delivers signed
-   * JSON to a URL; the response includes the generated signing secret, which is
-   * returned only once at creation time and cannot be retrieved later.
-   * `kind: "integration"` posts each event as a message into a connected integration
-   * target (e.g. a Slack channel): pick the `capability` from
+   * to (defaults to all when omitted; opt-in types such as `device.state.changed`
+   * are delivered only when listed explicitly). `kind: "http"` (the default)
+   * delivers signed JSON to a URL; the response includes the generated signing
+   * secret, which is returned only once at creation time and cannot be retrieved
+   * later. `kind: "integration"` posts each event as a message into a connected
+   * integration target (e.g. a Slack channel): pick the `capability` from
    * `GET /webhooks/integrations` and the `args` from
    * `GET /webhooks/integrations/{capabilityId}/targets`. Integration webhooks have
    * no signing secret. Send an `Idempotency-Key` header to make the create safe to

@@ -256,8 +256,7 @@ export namespace AppListInstallsResponse {
     startedAt: string;
 
     /**
-     * On some iOS devices, succeeded means the device accepted the install command;
-     * the install may still be running on the device.
+     * State of the install attempt.
      */
     status: 'running' | 'succeeded' | 'failed';
 

@@ -78,8 +78,8 @@ export class Screenshots extends APIResource {
 
   /**
    * Captures a PNG and returns a confirmed File. Idempotency-Key is required. Size
-   * and retention limits are enforced by the files service. Device or recording
-   * deletion does not delete this File. A retry returns the same File. If an
+   * and retention limits are enforced by the files service. Deleting a recording
+   * also deletes its saved screenshots. A retry returns the same File. If an
    * unuploaded capture has changed, use a new key to save the new screen.
    */
   save(
@@ -87,8 +87,9 @@ export class Screenshots extends APIResource {
     params: ScreenshotSaveParams | null | undefined = {},
     options?: RequestOptions,
   ): APIPromise<ScreenshotSaveResponse> {
-    const { 'X-Device-Display-ID': xDeviceDisplayID, ...body } = params ?? {};
+    const { hideOverlay, 'X-Device-Display-ID': xDeviceDisplayID, ...body } = params ?? {};
     return this._client.post(path`/devices/${deviceID}/screenshots/save`, {
+      query: { hideOverlay },
       body,
       ...options,
       headers: buildHeaders([
@@ -122,13 +123,76 @@ export namespace ScreenshotListResponse {
 
     deviceId: string;
 
+    /**
+     * @deprecated Deprecated: file.expiresAt.
+     */
     expiresAt: string;
+
+    file: Item.File | null;
 
     recordingId: string | null;
 
+    /**
+     * @deprecated Deprecated: file.sizeBytes.
+     */
     sizeBytes: number;
 
+    /**
+     * @deprecated Deprecated: use file.id.
+     */
     fileId?: string;
+  }
+
+  export namespace Item {
+    export interface File {
+      id: string;
+
+      attachedTo: File.AttachedTo | null;
+
+      billed: boolean;
+
+      createdAt: string;
+
+      createdBy: string | null;
+
+      /**
+       * Whether the owner may delete this File through DELETE /files/{id}
+       */
+      deletable: boolean;
+
+      deletedAt: string | null;
+
+      deleteReason: 'expired' | 'user' | 'resource' | 'abandoned' | null;
+
+      expiresAt: string | null;
+
+      filename: string;
+
+      md5: string | null;
+
+      mimeType: string;
+
+      /**
+       * Purpose name, see the purposes list.
+       */
+      purpose: string;
+
+      sizeBytes: number;
+
+      source: 'user' | 'agent' | 'workflow' | 'system';
+
+      status: 'pending' | 'ready' | 'deleting' | 'deleted';
+
+      url: string;
+    }
+
+    export namespace File {
+      export interface AttachedTo {
+        id: string;
+
+        type: string;
+      }
+    }
   }
 }
 
@@ -153,13 +217,76 @@ export namespace ScreenshotListAllResponse {
 
     deviceId: string;
 
+    /**
+     * @deprecated Deprecated: file.expiresAt.
+     */
     expiresAt: string;
+
+    file: Item.File | null;
 
     recordingId: string | null;
 
+    /**
+     * @deprecated Deprecated: file.sizeBytes.
+     */
     sizeBytes: number;
 
+    /**
+     * @deprecated Deprecated: use file.id.
+     */
     fileId?: string;
+  }
+
+  export namespace Item {
+    export interface File {
+      id: string;
+
+      attachedTo: File.AttachedTo | null;
+
+      billed: boolean;
+
+      createdAt: string;
+
+      createdBy: string | null;
+
+      /**
+       * Whether the owner may delete this File through DELETE /files/{id}
+       */
+      deletable: boolean;
+
+      deletedAt: string | null;
+
+      deleteReason: 'expired' | 'user' | 'resource' | 'abandoned' | null;
+
+      expiresAt: string | null;
+
+      filename: string;
+
+      md5: string | null;
+
+      mimeType: string;
+
+      /**
+       * Purpose name, see the purposes list.
+       */
+      purpose: string;
+
+      sizeBytes: number;
+
+      source: 'user' | 'agent' | 'workflow' | 'system';
+
+      status: 'pending' | 'ready' | 'deleting' | 'deleted';
+
+      url: string;
+    }
+
+    export namespace File {
+      export interface AttachedTo {
+        id: string;
+
+        type: string;
+      }
+    }
   }
 }
 
@@ -256,7 +383,12 @@ export interface ScreenshotListAllParams {
 
 export interface ScreenshotSaveParams {
   /**
-   * Body param: Passed to Files, which decides retention.
+   * Query param
+   */
+  hideOverlay?: boolean;
+
+  /**
+   * Body param: Active recording retention overrides this value.
    */
   retentionDays?: number;
 
