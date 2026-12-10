@@ -39,6 +39,7 @@ describe('resource tasks', () => {
       client.tasks.list(
         {
           createdBy: '182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e',
+          deviceId: '182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e',
           mine: true,
           orderBy: 'id',
           orderByDirection: 'asc',
@@ -120,7 +121,6 @@ describe('resource tasks', () => {
       outputSchema: { foo: 'bar' },
       reasoning: true,
       recordingEnabled: true,
-      stealth: true,
       subagentModel: 'subagentModel',
       systemPrompt: 'systemPrompt',
       temperature: 0,
@@ -163,7 +163,6 @@ describe('resource tasks', () => {
       outputSchema: { foo: 'bar' },
       reasoning: true,
       recordingEnabled: true,
-      stealth: true,
       subagentModel: 'subagentModel',
       systemPrompt: 'systemPrompt',
       temperature: 0,
@@ -189,6 +188,31 @@ describe('resource tasks', () => {
   // Mock server tests are disabled
   test.skip('sendMessage: required and optional params', async () => {
     const response = await client.tasks.sendMessage('182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e', { message: 'x' });
+  });
+
+  // Mock server tests are disabled
+  test.skip('stats: only required params', async () => {
+    const responsePromise = client.tasks.stats({
+      from: '2019-12-27T18:11:19.117Z',
+      to: '2019-12-27T18:11:19.117Z',
+    });
+    const rawResponse = await responsePromise.asResponse();
+    expect(rawResponse).toBeInstanceOf(Response);
+    const response = await responsePromise;
+    expect(response).not.toBeInstanceOf(Response);
+    const dataAndResponse = await responsePromise.withResponse();
+    expect(dataAndResponse.data).toBe(response);
+    expect(dataAndResponse.response).toBe(rawResponse);
+  });
+
+  // Mock server tests are disabled
+  test.skip('stats: required and optional params', async () => {
+    const response = await client.tasks.stats({
+      from: '2019-12-27T18:11:19.117Z',
+      to: '2019-12-27T18:11:19.117Z',
+      bucket: 'hour',
+      source: 'api',
+    });
   });
 
   // Mock server tests are disabled

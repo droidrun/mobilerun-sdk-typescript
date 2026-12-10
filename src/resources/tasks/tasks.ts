@@ -2,6 +2,8 @@
 
 import { APIResource } from '../../core/resource';
 import * as Shared from '../shared';
+import * as ApprovalsAPI from './approvals';
+import { ApprovalDecideParams, ApprovalDecideResponse, Approvals } from './approvals';
 import * as ScreenshotsAPI from './screenshots';
 import {
   ScreenshotListResponse,
@@ -22,6 +24,7 @@ import { path } from '../../internal/utils/path';
 export class Tasks extends APIResource {
   screenshots: ScreenshotsAPI.Screenshots = new ScreenshotsAPI.Screenshots(this._client);
   uiStates: UiStatesAPI.UiStates = new UiStatesAPI.UiStates(this._client);
+  approvals: ApprovalsAPI.Approvals = new ApprovalsAPI.Approvals(this._client);
 
   /**
    * Get full details of a task by ID.
@@ -93,6 +96,14 @@ export class Tasks extends APIResource {
   }
 
   /**
+   * Task outcome counts per time bucket, success rate, duration percentiles and top
+   * failure reasons for a window. Tasks are bucketed by creation time.
+   */
+  stats(query: TaskStatsParams, options?: RequestOptions): APIPromise<TaskStatsResponse> {
+    return this._client.get('/tasks/stats', { query, ...options });
+  }
+
+  /**
    * Cancel a running task. Returns an error if the task is already in a terminal
    * state.
    */
@@ -106,6 +117,11 @@ export interface TaskRetrieveResponse {
    * The task
    */
   task: TaskRetrieveResponse.Task;
+
+  /**
+   * The task's screenshot Files in files-api, in index order
+   */
+  artifacts?: Array<TaskRetrieveResponse.Artifact>;
 }
 
 export namespace TaskRetrieveResponse {
@@ -130,6 +146,11 @@ export namespace TaskRetrieveResponse {
       'prepared' | 'queued' | 'created' | 'running' | 'cancelling' | 'completed' | 'failed' | 'cancelled';
 
     task: string;
+
+    /**
+     * True once the task has reached a final status.
+     */
+    terminal: boolean;
 
     tmpDevice: boolean;
 
@@ -160,15 +181,49 @@ export namespace TaskRetrieveResponse {
 
     executionTimeout?: number;
 
+    /**
+     * Why a failed task failed, as a stable category. Known values: device_not_ready:
+     * the device could not be acquired; device_lookup_failed: the device could not be
+     * looked up; device_busy: another task held the device past the wait;
+     * device_recording_unsupported: the device cannot record video as requested;
+     * device_lease_lost: the device lease was lost during the run;
+     * insufficient_credit: credit ran out during the run; execution_timeout: the task
+     * exceeded its time limit; worker_lost: the worker died or could not settle the
+     * task; agent_failed: the agent failed or ended without a result;
+     * task_enqueue_failed: the task could not be queued; task_dispatch_failed: the
+     * queued task could not be dispatched; credential_reference_invalid: a referenced
+     * credential is missing or changed; credential_service_unavailable: credentials
+     * could not be validated; payment_cards_unsupported_engine: the agent engine does
+     * not support payment cards; card_approval_denied: the card approval was denied;
+     * card_approval_expired: the card approval expired; card_approval_unavailable: the
+     * card approval could not be requested. Null for tasks that did not fail, were
+     * cancelled, or failed before this field existed. Open string: new values may be
+     * added.
+     */
+    failureCode?: string | null;
+
+    /**
+     * The owning service's code for failureCode, passed through unchanged, for example
+     * DEVICE_UNAVAILABLE, DEVICE_PARKING, DEVICE_BUSY or DEVICE_RECORDING_UNSUPPORTED
+     * for the device codes. Null when there is none. Open string: new values may be
+     * added.
+     */
+    failureReasonCode?: string | null;
+
     files?: Array<string>;
 
     finishedAt?: string | null;
 
     /**
-     * Whether human-like input was requested. Always equal to the deprecated stealth
-     * field.
+     * Whether human-like input was requested.
      */
     humanize?: boolean;
+
+    /**
+     * True for a task started by an agent on the owner's behalf (see
+     * TaskCreate.internal).
+     */
+    internal?: boolean;
 
     maxSteps?: number;
 
@@ -177,6 +232,11 @@ export namespace TaskRetrieveResponse {
     output?: { [key: string]: unknown } | null;
 
     outputSchema?: { [key: string]: unknown } | null;
+
+    /**
+     * A human approval the running task is waiting for.
+     */
+    pendingApproval?: Task.PendingApproval | null;
 
     reasoning?: boolean;
 
@@ -198,14 +258,12 @@ export namespace TaskRetrieveResponse {
      */
     source?: 'api' | 'agent';
 
-    /**
-     * @deprecated Deprecated: use humanize. Both names must agree when supplied
-     * together.
-     */
-    stealth?: boolean;
-
     steps?: number | null;
 
+    /**
+     * @deprecated Deprecated: build the stream viewer from deviceId and a stream token
+     * from POST /v1/identity/stream-keys (SDK: streamTokens.create).
+     */
     streamUrl?: string | null;
 
     /**
@@ -223,6 +281,13 @@ export namespace TaskRetrieveResponse {
 
     updatedAt?: string;
 
+    /**
+     * Who may read the task: 'owner' for a normal task, 'agent' for a task started by
+     * an agent on the owner's behalf (created with internal=true). Null for a task its
+     * owner cannot read.
+     */
+    visibility?: 'owner' | 'agent' | null;
+
     vision?: boolean;
 
     vpnCountry?: 'US' | 'BR' | 'FR' | 'DE' | 'IN' | 'JP' | 'KR' | 'ZA' | null;
@@ -234,6 +299,43 @@ export namespace TaskRetrieveResponse {
 
       packageName: string;
     }
+
+    /**
+     * A human approval the running task is waiting for.
+     */
+    export interface PendingApproval {
+      /**
+       * Identifies the approval
+       */
+      approvalId: string;
+
+      /**
+       * Kind-specific, non-secret context (payment_card: label, secretGroup,
+       * targetPackage, targetHost?)
+       */
+      details: { [key: string]: unknown };
+
+      /**
+       * Without an answer by this time the task fails
+       */
+      expiresAt: string;
+
+      /**
+       * What is being approved, e.g. payment_card; new kinds may be added
+       */
+      kind: string;
+
+      /**
+       * Device the task runs on, so a client can show it next to the approval
+       */
+      deviceId?: string | null;
+    }
+  }
+
+  export interface Artifact {
+    fileId: string;
+
+    kind: 'screenshot';
   }
 }
 
@@ -272,6 +374,11 @@ export namespace TaskListResponse {
 
     task: string;
 
+    /**
+     * True once the task has reached a final status.
+     */
+    terminal: boolean;
+
     tmpDevice: boolean;
 
     /**
@@ -301,15 +408,49 @@ export namespace TaskListResponse {
 
     executionTimeout?: number;
 
+    /**
+     * Why a failed task failed, as a stable category. Known values: device_not_ready:
+     * the device could not be acquired; device_lookup_failed: the device could not be
+     * looked up; device_busy: another task held the device past the wait;
+     * device_recording_unsupported: the device cannot record video as requested;
+     * device_lease_lost: the device lease was lost during the run;
+     * insufficient_credit: credit ran out during the run; execution_timeout: the task
+     * exceeded its time limit; worker_lost: the worker died or could not settle the
+     * task; agent_failed: the agent failed or ended without a result;
+     * task_enqueue_failed: the task could not be queued; task_dispatch_failed: the
+     * queued task could not be dispatched; credential_reference_invalid: a referenced
+     * credential is missing or changed; credential_service_unavailable: credentials
+     * could not be validated; payment_cards_unsupported_engine: the agent engine does
+     * not support payment cards; card_approval_denied: the card approval was denied;
+     * card_approval_expired: the card approval expired; card_approval_unavailable: the
+     * card approval could not be requested. Null for tasks that did not fail, were
+     * cancelled, or failed before this field existed. Open string: new values may be
+     * added.
+     */
+    failureCode?: string | null;
+
+    /**
+     * The owning service's code for failureCode, passed through unchanged, for example
+     * DEVICE_UNAVAILABLE, DEVICE_PARKING, DEVICE_BUSY or DEVICE_RECORDING_UNSUPPORTED
+     * for the device codes. Null when there is none. Open string: new values may be
+     * added.
+     */
+    failureReasonCode?: string | null;
+
     files?: Array<string>;
 
     finishedAt?: string | null;
 
     /**
-     * Whether human-like input was requested. Always equal to the deprecated stealth
-     * field.
+     * Whether human-like input was requested.
      */
     humanize?: boolean;
+
+    /**
+     * True for a task started by an agent on the owner's behalf (see
+     * TaskCreate.internal).
+     */
+    internal?: boolean;
 
     maxSteps?: number;
 
@@ -318,6 +459,11 @@ export namespace TaskListResponse {
     output?: { [key: string]: unknown } | null;
 
     outputSchema?: { [key: string]: unknown } | null;
+
+    /**
+     * A human approval the running task is waiting for.
+     */
+    pendingApproval?: Item.PendingApproval | null;
 
     reasoning?: boolean;
 
@@ -339,14 +485,12 @@ export namespace TaskListResponse {
      */
     source?: 'api' | 'agent';
 
-    /**
-     * @deprecated Deprecated: use humanize. Both names must agree when supplied
-     * together.
-     */
-    stealth?: boolean;
-
     steps?: number | null;
 
+    /**
+     * @deprecated Deprecated: build the stream viewer from deviceId and a stream token
+     * from POST /v1/identity/stream-keys (SDK: streamTokens.create).
+     */
     streamUrl?: string | null;
 
     /**
@@ -364,6 +508,13 @@ export namespace TaskListResponse {
 
     updatedAt?: string;
 
+    /**
+     * Who may read the task: 'owner' for a normal task, 'agent' for a task started by
+     * an agent on the owner's behalf (created with internal=true). Null for a task its
+     * owner cannot read.
+     */
+    visibility?: 'owner' | 'agent' | null;
+
     vision?: boolean;
 
     vpnCountry?: 'US' | 'BR' | 'FR' | 'DE' | 'IN' | 'JP' | 'KR' | 'ZA' | null;
@@ -375,6 +526,37 @@ export namespace TaskListResponse {
 
       packageName: string;
     }
+
+    /**
+     * A human approval the running task is waiting for.
+     */
+    export interface PendingApproval {
+      /**
+       * Identifies the approval
+       */
+      approvalId: string;
+
+      /**
+       * Kind-specific, non-secret context (payment_card: label, secretGroup,
+       * targetPackage, targetHost?)
+       */
+      details: { [key: string]: unknown };
+
+      /**
+       * Without an answer by this time the task fails
+       */
+      expiresAt: string;
+
+      /**
+       * What is being approved, e.g. payment_card; new kinds may be added
+       */
+      kind: string;
+
+      /**
+       * Device the task runs on, so a client can show it next to the approval
+       */
+      deviceId?: string | null;
+    }
   }
 }
 
@@ -385,9 +567,43 @@ export interface TaskGetStatusResponse {
   status: 'prepared' | 'queued' | 'created' | 'running' | 'cancelling' | 'completed' | 'failed' | 'cancelled';
 
   /**
+   * True when the task has reached a final status and will not change again
+   */
+  terminal: boolean;
+
+  /**
    * Execution metadata for abnormal terminal outcomes
    */
   execution?: TaskGetStatusResponse.Execution | null;
+
+  /**
+   * Why a failed task failed, as a stable category. Known values: device_not_ready:
+   * the device could not be acquired; device_lookup_failed: the device could not be
+   * looked up; device_busy: another task held the device past the wait;
+   * device_recording_unsupported: the device cannot record video as requested;
+   * device_lease_lost: the device lease was lost during the run;
+   * insufficient_credit: credit ran out during the run; execution_timeout: the task
+   * exceeded its time limit; worker_lost: the worker died or could not settle the
+   * task; agent_failed: the agent failed or ended without a result;
+   * task_enqueue_failed: the task could not be queued; task_dispatch_failed: the
+   * queued task could not be dispatched; credential_reference_invalid: a referenced
+   * credential is missing or changed; credential_service_unavailable: credentials
+   * could not be validated; payment_cards_unsupported_engine: the agent engine does
+   * not support payment cards; card_approval_denied: the card approval was denied;
+   * card_approval_expired: the card approval expired; card_approval_unavailable: the
+   * card approval could not be requested. Null for tasks that did not fail, were
+   * cancelled, or failed before this field existed. Open string: new values may be
+   * added.
+   */
+  failureCode?: string | null;
+
+  /**
+   * The owning service's code for failureCode, passed through unchanged, for example
+   * DEVICE_UNAVAILABLE, DEVICE_PARKING, DEVICE_BUSY or DEVICE_RECORDING_UNSUPPORTED
+   * for the device codes. Null when there is none. Open string: new values may be
+   * added.
+   */
+  failureReasonCode?: string | null;
 
   /**
    * The last agent response (FastAgentResponseEvent or ManagerPlanEvent)
@@ -403,6 +619,11 @@ export interface TaskGetStatusResponse {
    * Structured output if outputSchema was set
    */
   output?: { [key: string]: unknown } | null;
+
+  /**
+   * A human approval the running task is waiting for.
+   */
+  pendingApproval?: TaskGetStatusResponse.PendingApproval | null;
 
   /**
    * Device ID associated with recordingId
@@ -447,6 +668,37 @@ export namespace TaskGetStatusResponse {
 
       steps?: number;
     }
+  }
+
+  /**
+   * A human approval the running task is waiting for.
+   */
+  export interface PendingApproval {
+    /**
+     * Identifies the approval
+     */
+    approvalId: string;
+
+    /**
+     * Kind-specific, non-secret context (payment_card: label, secretGroup,
+     * targetPackage, targetHost?)
+     */
+    details: { [key: string]: unknown };
+
+    /**
+     * Without an answer by this time the task fails
+     */
+    expiresAt: string;
+
+    /**
+     * What is being approved, e.g. payment_card; new kinds may be added
+     */
+    kind: string;
+
+    /**
+     * Device the task runs on, so a client can show it next to the approval
+     */
+    deviceId?: string | null;
   }
 }
 
@@ -520,6 +772,10 @@ export namespace TaskGetTrajectoryResponse {
     export interface Data {
       id: string;
 
+      /**
+       * @deprecated Deprecated: build the stream viewer from deviceId and a stream token
+       * from POST /v1/identity/stream-keys (SDK: streamTokens.create).
+       */
       streamUrl: string;
     }
   }
@@ -533,6 +789,35 @@ export namespace TaskGetTrajectoryResponse {
   export namespace TrajectoryExceptionEvent {
     export interface Data {
       exception: string;
+
+      /**
+       * Why a failed task failed, as a stable category. Known values: device_not_ready:
+       * the device could not be acquired; device_lookup_failed: the device could not be
+       * looked up; device_busy: another task held the device past the wait;
+       * device_recording_unsupported: the device cannot record video as requested;
+       * device_lease_lost: the device lease was lost during the run;
+       * insufficient_credit: credit ran out during the run; execution_timeout: the task
+       * exceeded its time limit; worker_lost: the worker died or could not settle the
+       * task; agent_failed: the agent failed or ended without a result;
+       * task_enqueue_failed: the task could not be queued; task_dispatch_failed: the
+       * queued task could not be dispatched; credential_reference_invalid: a referenced
+       * credential is missing or changed; credential_service_unavailable: credentials
+       * could not be validated; payment_cards_unsupported_engine: the agent engine does
+       * not support payment cards; card_approval_denied: the card approval was denied;
+       * card_approval_expired: the card approval expired; card_approval_unavailable: the
+       * card approval could not be requested. Null for tasks that did not fail, were
+       * cancelled, or failed before this field existed. Open string: new values may be
+       * added.
+       */
+      failureCode?: string | null;
+
+      /**
+       * The owning service's code for failureCode, passed through unchanged, for example
+       * DEVICE_UNAVAILABLE, DEVICE_PARKING, DEVICE_BUSY or DEVICE_RECORDING_UNSUPPORTED
+       * for the device codes. Null when there is none. Open string: new values may be
+       * added.
+       */
+      failureReasonCode?: string | null;
     }
   }
 
@@ -602,6 +887,35 @@ export namespace TaskGetTrajectoryResponse {
      * Final result event of a task.
      */
     export interface Data {
+      /**
+       * Why a failed task failed, as a stable category. Known values: device_not_ready:
+       * the device could not be acquired; device_lookup_failed: the device could not be
+       * looked up; device_busy: another task held the device past the wait;
+       * device_recording_unsupported: the device cannot record video as requested;
+       * device_lease_lost: the device lease was lost during the run;
+       * insufficient_credit: credit ran out during the run; execution_timeout: the task
+       * exceeded its time limit; worker_lost: the worker died or could not settle the
+       * task; agent_failed: the agent failed or ended without a result;
+       * task_enqueue_failed: the task could not be queued; task_dispatch_failed: the
+       * queued task could not be dispatched; credential_reference_invalid: a referenced
+       * credential is missing or changed; credential_service_unavailable: credentials
+       * could not be validated; payment_cards_unsupported_engine: the agent engine does
+       * not support payment cards; card_approval_denied: the card approval was denied;
+       * card_approval_expired: the card approval expired; card_approval_unavailable: the
+       * card approval could not be requested. Null for tasks that did not fail, were
+       * cancelled, or failed before this field existed. Open string: new values may be
+       * added.
+       */
+      failureCode?: string | null;
+
+      /**
+       * The owning service's code for failureCode, passed through unchanged, for example
+       * DEVICE_UNAVAILABLE, DEVICE_PARKING, DEVICE_BUSY or DEVICE_RECORDING_UNSUPPORTED
+       * for the device codes. Null when there is none. Open string: new values may be
+       * added.
+       */
+      failureReasonCode?: string | null;
+
       message?: string | null;
 
       steps?: number | null;
@@ -988,7 +1302,9 @@ export interface TaskRunResponse {
   status: 'prepared' | 'queued' | 'created' | 'running' | 'cancelling' | 'completed' | 'failed' | 'cancelled';
 
   /**
-   * The URL of the stream (null when queued)
+   * @deprecated The URL of the stream (null when queued). Deprecated: build the
+   * stream viewer from deviceId and a stream token from POST
+   * /v1/identity/stream-keys (SDK: streamTokens.create).
    */
   streamUrl?: string | null;
 }
@@ -1000,6 +1316,99 @@ export interface TaskSendMessageResponse {
    * Whether the message was queued for delivery
    */
   sent: boolean;
+}
+
+export interface TaskStatsResponse {
+  bucket: 'hour' | 'day';
+
+  /**
+   * Every bucket in the window, zero-filled
+   */
+  buckets: Array<TaskStatsResponse.Bucket>;
+
+  /**
+   * finishedAt - claimedAt of finished tasks created in the window
+   */
+  durationSeconds: TaskStatsResponse.DurationSeconds;
+
+  /**
+   * Window start (UTC, inclusive)
+   */
+  from: string;
+
+  /**
+   * Window end (UTC, exclusive)
+   */
+  to: string;
+
+  /**
+   * Up to 5 most common failure messages
+   */
+  topFailures: Array<TaskStatsResponse.TopFailure>;
+
+  totals: TaskStatsResponse.Totals;
+}
+
+export namespace TaskStatsResponse {
+  export interface Bucket {
+    cancelled: number;
+
+    failed: number;
+
+    /**
+     * Tasks not finished yet (prepared, queued, created, running, cancelling)
+     */
+    running: number;
+
+    /**
+     * Bucket start (UTC, floored to the bucket size)
+     */
+    start: string;
+
+    succeeded: number;
+  }
+
+  /**
+   * finishedAt - claimedAt of finished tasks created in the window
+   */
+  export interface DurationSeconds {
+    /**
+     * Median seconds from claim to finish
+     */
+    p50?: number | null;
+
+    /**
+     * 95th percentile seconds from claim to finish
+     */
+    p95?: number | null;
+  }
+
+  export interface TopFailure {
+    count: number;
+
+    /**
+     * Failure message: first line, trimmed, max 80 chars
+     */
+    message: string;
+  }
+
+  export interface Totals {
+    cancelled: number;
+
+    failed: number;
+
+    /**
+     * Tasks not finished yet (prepared, queued, created, running, cancelling)
+     */
+    running: number;
+
+    succeeded: number;
+
+    /**
+     * succeeded / (succeeded + failed); null when nothing finished
+     */
+    successRate?: number | null;
+  }
 }
 
 export interface TaskStopResponse {
@@ -1014,6 +1423,11 @@ export interface TaskListParams {
    * Only tasks created by this user id.
    */
   createdBy?: string | null;
+
+  /**
+   * Only tasks that ran on this device.
+   */
+  deviceId?: string | null;
 
   /**
    * Only tasks created by the calling user.
@@ -1080,16 +1494,16 @@ export interface TaskRunParams {
   files?: Array<string>;
 
   /**
-   * Request human-like input where supported by the device. Replaces the deprecated
-   * stealth field; both must agree when supplied together.
+   * Request human-like input where supported by the device.
    */
   humanize?: boolean;
 
   /**
    * Mark a task started by an agent or worker on the user's behalf. It is listed as
    * source='agent' (excluded from source='api' lists) and its events carry
-   * internal=true so user-facing notifications and webhooks skip it. It is still
-   * billed, controllable and retrievable by id.
+   * internal=true so user-facing notifications and webhooks skip it, except task
+   * approval events, which always reach the owner. It is still billed, controllable
+   * and retrievable by id.
    */
   internal?: boolean;
 
@@ -1110,12 +1524,6 @@ export interface TaskRunParams {
    * Record device video for the whole task and persist a retrievable reference
    */
   recordingEnabled?: boolean;
-
-  /**
-   * @deprecated Deprecated: use humanize. Both names must agree when supplied
-   * together.
-   */
-  stealth?: boolean;
 
   /**
    * LLM model used by sub-agent roles: executor, app_opener, structured_output
@@ -1176,16 +1584,16 @@ export interface TaskRunStreamedParams {
   files?: Array<string>;
 
   /**
-   * Request human-like input where supported by the device. Replaces the deprecated
-   * stealth field; both must agree when supplied together.
+   * Request human-like input where supported by the device.
    */
   humanize?: boolean;
 
   /**
    * Mark a task started by an agent or worker on the user's behalf. It is listed as
    * source='agent' (excluded from source='api' lists) and its events carry
-   * internal=true so user-facing notifications and webhooks skip it. It is still
-   * billed, controllable and retrievable by id.
+   * internal=true so user-facing notifications and webhooks skip it, except task
+   * approval events, which always reach the owner. It is still billed, controllable
+   * and retrievable by id.
    */
   internal?: boolean;
 
@@ -1206,12 +1614,6 @@ export interface TaskRunStreamedParams {
    * Record device video for the whole task and persist a retrievable reference
    */
   recordingEnabled?: boolean;
-
-  /**
-   * @deprecated Deprecated: use humanize. Both names must agree when supplied
-   * together.
-   */
-  stealth?: boolean;
 
   /**
    * LLM model used by sub-agent roles: executor, app_opener, structured_output
@@ -1250,8 +1652,32 @@ export interface TaskSendMessageParams {
   message: string;
 }
 
+export interface TaskStatsParams {
+  /**
+   * Window start, ISO 8601 UTC (inclusive).
+   */
+  from: string;
+
+  /**
+   * Window end, ISO 8601 UTC (exclusive). At most 90 days after `from`.
+   */
+  to: string;
+
+  /**
+   * Bucket size. `hour` only for windows of at most 7 days.
+   */
+  bucket?: 'hour' | 'day';
+
+  /**
+   * Only tasks created via the API ('api') or tasks spawned by an agent step or
+   * created with internal=true ('agent').
+   */
+  source?: 'api' | 'agent' | null;
+}
+
 Tasks.Screenshots = Screenshots;
 Tasks.UiStates = UiStates;
+Tasks.Approvals = Approvals;
 
 export declare namespace Tasks {
   export {
@@ -1262,11 +1688,13 @@ export declare namespace Tasks {
     type TaskRunResponse as TaskRunResponse,
     type TaskRunStreamedResponse as TaskRunStreamedResponse,
     type TaskSendMessageResponse as TaskSendMessageResponse,
+    type TaskStatsResponse as TaskStatsResponse,
     type TaskStopResponse as TaskStopResponse,
     type TaskListParams as TaskListParams,
     type TaskRunParams as TaskRunParams,
     type TaskRunStreamedParams as TaskRunStreamedParams,
     type TaskSendMessageParams as TaskSendMessageParams,
+    type TaskStatsParams as TaskStatsParams,
   };
 
   export {
@@ -1281,5 +1709,11 @@ export declare namespace Tasks {
     type UiStateRetrieveResponse as UiStateRetrieveResponse,
     type UiStateListResponse as UiStateListResponse,
     type UiStateRetrieveParams as UiStateRetrieveParams,
+  };
+
+  export {
+    Approvals as Approvals,
+    type ApprovalDecideResponse as ApprovalDecideResponse,
+    type ApprovalDecideParams as ApprovalDecideParams,
   };
 }
