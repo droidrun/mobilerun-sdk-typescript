@@ -53,7 +53,7 @@ describe('resource actionCatalog', () => {
           page: 1,
           pageSize: 1,
           profile: 'agent_routine',
-          service: 'tasks_api',
+          service: 'service',
         },
         { path: '/_stainless_unknown_path' },
       ),

@@ -97,14 +97,7 @@ export namespace ActionCreateResponse {
     /**
      * @deprecated Deprecated: use uses.
      */
-    service:
-      | 'tasks_api'
-      | 'devices_api'
-      | 'agents_api'
-      | 'webhooks'
-      | 'integrations_api'
-      | 'triggers_api'
-      | 'sandbox_api';
+    service: string;
 
     updatedAt: string | null;
 
@@ -153,14 +146,7 @@ export namespace ActionRetrieveResponse {
     /**
      * @deprecated Deprecated: use uses.
      */
-    service:
-      | 'tasks_api'
-      | 'devices_api'
-      | 'agents_api'
-      | 'webhooks'
-      | 'integrations_api'
-      | 'triggers_api'
-      | 'sandbox_api';
+    service: string;
 
     updatedAt: string | null;
 
@@ -209,14 +195,7 @@ export namespace ActionUpdateResponse {
     /**
      * @deprecated Deprecated: use uses.
      */
-    service:
-      | 'tasks_api'
-      | 'devices_api'
-      | 'agents_api'
-      | 'webhooks'
-      | 'integrations_api'
-      | 'triggers_api'
-      | 'sandbox_api';
+    service: string;
 
     updatedAt: string | null;
 
@@ -267,14 +246,7 @@ export namespace ActionListResponse {
     /**
      * @deprecated Deprecated: use uses.
      */
-    service:
-      | 'tasks_api'
-      | 'devices_api'
-      | 'agents_api'
-      | 'webhooks'
-      | 'integrations_api'
-      | 'triggers_api'
-      | 'sandbox_api';
+    service: string;
 
     updatedAt: string | null;
 
@@ -340,14 +312,10 @@ export interface ActionListParams {
 
   search?: string;
 
-  service?:
-    | 'tasks_api'
-    | 'devices_api'
-    | 'agents_api'
-    | 'webhooks'
-    | 'integrations_api'
-    | 'triggers_api'
-    | 'sandbox_api';
+  /**
+   * Filter by service name.
+   */
+  service?: string;
 }
 
 Actions.Services = Services;

@@ -50,10 +50,6 @@ export class Packages extends APIResource {
 
 export interface PackageCreateResponse {
   data: PackageCreateResponse.Data;
-
-  message: string;
-
-  success: true;
 }
 
 export namespace PackageCreateResponse {
@@ -68,6 +64,8 @@ export interface PackageListResponse {
 
 export namespace PackageListResponse {
   export interface Data {
+    id: string;
+
     createdBy: string | null;
 
     credentialName: string;
@@ -78,6 +76,9 @@ export namespace PackageListResponse {
 
     packageName: string;
 
+    /**
+     * @deprecated Opaque legacy pair reference; not a physical storage address.
+     */
     secretPath: string;
 
     /**
