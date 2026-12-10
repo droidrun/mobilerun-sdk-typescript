@@ -120,12 +120,6 @@ export interface KeyboardWriteParams {
   humanize?: boolean;
 
   /**
-   * @deprecated Body param: Deprecated: use humanize. Both names must agree when
-   * supplied together.
-   */
-  stealth?: boolean;
-
-  /**
    * Body param: Words per minute for humanized typing. 0 uses the device default.
    */
   wpm?: number;
