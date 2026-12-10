@@ -15,6 +15,8 @@ export class Executions extends APIResource {
    * Fetch a single flow execution by its ID, including its status, kind, result or
    * error, and start/finish timestamps. Add `include=input` to get what each step
    * ran with. Returns 404 if no execution matches.
+   *
+   * @deprecated
    */
   retrieve(
     executionID: string,
@@ -25,10 +27,14 @@ export class Executions extends APIResource {
   }
 
   /**
-   * Return a paginated history of flow executions. Supports filtering by `flowId`,
-   * `triggerId`, `invocationId` (the client/verify key), `status`, `kind` (one or
-   * more execution kinds), and a `from`/`to` time range, plus free-text `search` and
-   * ordering by startedAt, finishedAt, or status.
+   * Return a paginated history of flow executions. Supports filtering by `flowId`
+   * (one or more flows), `agentId`, `triggerId`, `invocationId` (the client/verify
+   * key), `status`, `kind` (one or more execution kinds), and a `from`/`to` time
+   * range, plus free-text `search` and ordering by startedAt, finishedAt, or status.
+   * With `perFlow` the newest executions of each listed flow come back in one read
+   * without pagination (one page: `page` 1, `total` equals the item count).
+   *
+   * @deprecated
    */
   list(
     query: ExecutionListParams | null | undefined = {},
@@ -40,6 +46,8 @@ export class Executions extends APIResource {
   /**
    * Stops the execution between steps and marks it cancelled. Idempotent-ish:
    * already-terminal executions return 409.
+   *
+   * @deprecated
    */
   abort(executionID: string, options?: RequestOptions): APIPromise<ExecutionAbortResponse> {
     return this._client.post(path`/executions/${executionID}/abort`, options);
@@ -47,8 +55,10 @@ export class Executions extends APIResource {
 
   /**
    * Return aggregate execution metrics — total count, counts by status, average
-   * duration, and the last execution time. Can be scoped by `flowId`, `triggerId`,
-   * and a `from`/`to` time range.
+   * duration, and the last execution time. Can be scoped by `flowId` (one or more
+   * flows), `agentId`, `triggerId`, and a `from`/`to` time range.
+   *
+   * @deprecated
    */
   getMetrics(
     query: ExecutionGetMetricsParams | null | undefined = {},
@@ -71,6 +81,27 @@ export namespace ExecutionRetrieveResponse {
      */
     agentId: string | null;
 
+    artifactIssues: Array<'artifact_limit_reached' | 'files_unavailable'>;
+
+    /**
+     * Every file of this run: the files the steps produced, the uploads and agent
+     * outputs of runs from before artifacts (`output`, no `stepId`, listed once), and
+     * the legacy screenshots of runs that stored them before screenshots became Files.
+     * Those come after the other artifacts in the order of `files`; screenshots follow
+     * in capture order.
+     */
+    artifacts: Array<Data.Artifact>;
+
+    /**
+     * Flow batch this execution ran an item of; null for every other run.
+     */
+    batchId: string | null;
+
+    /**
+     * Index of the batch item this execution ran; null when `batchId` is null.
+     */
+    batchItemIndex: number | null;
+
     createdBy: string | null;
 
     /**
@@ -86,14 +117,21 @@ export namespace ExecutionRetrieveResponse {
      */
     deviceId: string | null;
 
+    /**
+     * When the execution was enqueued; fixed for the life of the execution. Null on
+     * executions created before this field was recorded.
+     */
+    enqueuedAt: string | null;
+
     error: string | null;
 
     eventId: string | null;
 
     /**
-     * Files produced by files.upload steps, plus files an agent.run step reported on
-     * its terminal response (agent-created output or a workflow upload minted during
-     * the turn); derived server-side at read time.
+     * @deprecated Deprecated: use artifacts. Files produced by files.upload steps,
+     * plus files an agent.run step reported on its terminal response (agent-created
+     * output or a workflow upload minted during the turn); derived server-side at read
+     * time.
      */
     files: Array<Data.File>;
 
@@ -135,20 +173,53 @@ export namespace ExecutionRetrieveResponse {
     repair: Data.Repair | null;
 
     /**
-     * Screenshots captured by tasks.run/agent.run steps and saved by scripts into the
-     * flow screenshots recording (source recording), ordered by seq. Image bytes are
-     * never returned here — fetch a fresh signed URL via GET
+     * @deprecated Deprecated: use artifacts. Compatibility projection of legacy
+     * screenshots and screenshot artifacts, ordered by seq. Use artifacts for File
+     * metadata. Image bytes are never returned here — fetch a fresh signed URL via GET
      * /executions/{id}/screenshots/{screenshotId}.
      */
     screenshots: Array<Data.Screenshot>;
 
+    /**
+     * When the execution started running. Null while it waits and for an execution
+     * that never started.
+     */
     startedAt: string | null;
 
     status: 'pending' | 'running' | 'success' | 'failed' | 'cancelled' | 'skipped' | 'invalid' | null;
 
+    /**
+     * True once the execution can no longer change status (success, failed, cancelled,
+     * skipped or invalid).
+     */
+    terminal: boolean;
+
     triggerId: string;
 
     triggerName: string | null;
+
+    /**
+     * Why a pending run has not started yet: the current phone state when the phone is
+     * busy, otherwise the last reason the dispatcher observed (may lag up to one
+     * dispatcher pass); null for every other execution. starting: a phone is being
+     * prepared, a start is being given back, or the job is submitted. phone_busy: the
+     * phone this execution needs is running another execution or held by another task.
+     * previous_run_active: an earlier run of the same flow is still active.
+     * phone_not_ready: the phone was last observed not ready and is retried shortly.
+     * no_free_phone: every phone of the batch pool was last observed busy.
+     * repair_in_progress: the flow was last observed being repaired. batch_paused: the
+     * batch was last observed not admitting runs. queued: waiting its turn.
+     */
+    waitingReason:
+      | 'starting'
+      | 'phone_busy'
+      | 'previous_run_active'
+      | 'phone_not_ready'
+      | 'no_free_phone'
+      | 'repair_in_progress'
+      | 'batch_paused'
+      | 'queued'
+      | null;
 
     /**
      * Opaque result blob ({ steps: [...] } or historical dry-run { actions: [...] }).
@@ -161,12 +232,102 @@ export namespace ExecutionRetrieveResponse {
      * string (e.g. success/failed/stopped); it is optional and absent on older
      * executions, so clients must not assume its presence. With `include=input` on the
      * detail request each step (loop children included) also carries `input`; see that
-     * parameter.
+     * parameter. Function steps carry `marketplace`: true when the run belongs to a
+     * function of another organisation.
      */
     result?: unknown;
   }
 
   export namespace Data {
+    export interface Artifact {
+      /**
+       * The stored file as files-api describes it. Null when there is no files-api file
+       * for this entry (an older entry without one, or a file files-api no longer
+       * returns).
+       */
+      file: Artifact.File | null;
+
+      /**
+       * Null for a legacy screenshot that has no files-api File; use screenshotId.
+       */
+      fileId: string | null;
+
+      /**
+       * The producer's role for the file: `output`, `screenshot`, `recording` or `log`.
+       * A kind added later is returned as it came.
+       */
+      kind: string;
+
+      /**
+       * Legacy screenshot id; image via GET
+       * /executions/{executionId}/screenshots/{screenshotId}. Null for every files-api
+       * artifact.
+       */
+      screenshotId: string | null;
+
+      /**
+       * The step that produced the file; null when that step has no stored row.
+       */
+      stepId: string | null;
+    }
+
+    export namespace Artifact {
+      /**
+       * The stored file as files-api describes it. Null when there is no files-api file
+       * for this entry (an older entry without one, or a file files-api no longer
+       * returns).
+       */
+      export interface File {
+        id: string;
+
+        attachedTo: File.AttachedTo | null;
+
+        billed: boolean;
+
+        createdAt: string;
+
+        createdBy: string | null;
+
+        /**
+         * Whether the owner may delete this File through DELETE /files/{id}
+         */
+        deletable: boolean;
+
+        deletedAt: string | null;
+
+        deleteReason: 'expired' | 'user' | 'resource' | 'abandoned' | null;
+
+        expiresAt: string | null;
+
+        filename: string;
+
+        md5: string | null;
+
+        mimeType: string;
+
+        /**
+         * Purpose name, see the purposes list.
+         */
+        purpose: string;
+
+        sizeBytes: number;
+
+        source: 'user' | 'agent' | 'workflow' | 'system';
+
+        status: 'pending' | 'ready' | 'deleting' | 'deleted';
+
+        url: string;
+      }
+
+      export namespace File {
+        export interface AttachedTo {
+          id: string;
+
+          type: string;
+        }
+      }
+    }
+
     export interface Delivery {
       artifact: 'recording' | 'file' | 'screenshot';
 
@@ -190,13 +351,86 @@ export namespace ExecutionRetrieveResponse {
     }
 
     export interface File {
+      /**
+       * The stored file as files-api describes it. Null when there is no files-api file
+       * for this entry (an older entry without one, or a file files-api no longer
+       * returns).
+       */
+      file: File.File | null;
+
       fileId: string;
 
+      /**
+       * @deprecated Deprecated: use file.filename.
+       */
       filename: string;
 
+      /**
+       * @deprecated Deprecated: use file.mimeType.
+       */
       mimeType: string;
 
+      /**
+       * @deprecated Deprecated: use file.sizeBytes.
+       */
       sizeBytes: number;
+    }
+
+    export namespace File {
+      /**
+       * The stored file as files-api describes it. Null when there is no files-api file
+       * for this entry (an older entry without one, or a file files-api no longer
+       * returns).
+       */
+      export interface File {
+        id: string;
+
+        attachedTo: File.AttachedTo | null;
+
+        billed: boolean;
+
+        createdAt: string;
+
+        createdBy: string | null;
+
+        /**
+         * Whether the owner may delete this File through DELETE /files/{id}
+         */
+        deletable: boolean;
+
+        deletedAt: string | null;
+
+        deleteReason: 'expired' | 'user' | 'resource' | 'abandoned' | null;
+
+        expiresAt: string | null;
+
+        filename: string;
+
+        md5: string | null;
+
+        mimeType: string;
+
+        /**
+         * Purpose name, see the purposes list.
+         */
+        purpose: string;
+
+        sizeBytes: number;
+
+        source: 'user' | 'agent' | 'workflow' | 'system';
+
+        status: 'pending' | 'ready' | 'deleting' | 'deleted';
+
+        url: string;
+      }
+
+      export namespace File {
+        export interface AttachedTo {
+          id: string;
+
+          type: string;
+        }
+      }
     }
 
     /**
@@ -333,6 +567,22 @@ export namespace ExecutionListResponse {
   export interface Item {
     id: string;
 
+    /**
+     * Agent the run's flow is assigned to now (the flow's `agentId`); null when the
+     * flow has no agent or no longer exists.
+     */
+    agentId: string | null;
+
+    /**
+     * Flow batch this execution ran an item of; null for every other run.
+     */
+    batchId: string | null;
+
+    /**
+     * Index of the batch item this execution ran; null when `batchId` is null.
+     */
+    batchItemIndex: number | null;
+
     createdBy: string | null;
 
     /**
@@ -341,11 +591,22 @@ export namespace ExecutionListResponse {
      */
     deviceId: string | null;
 
+    /**
+     * When the execution was enqueued; fixed for the life of the execution. Null on
+     * executions created before this field was recorded.
+     */
+    enqueuedAt: string | null;
+
     error: string | null;
 
     eventId: string | null;
 
     finishedAt: string | null;
+
+    /**
+     * True when the run's flow is deleted, archived or no longer exists.
+     */
+    flowArchived: boolean;
 
     flowId: string;
 
@@ -375,13 +636,46 @@ export namespace ExecutionListResponse {
      */
     recordings: Array<Item.Recording>;
 
+    /**
+     * When the execution started running. Null while it waits and for an execution
+     * that never started.
+     */
     startedAt: string | null;
 
     status: 'pending' | 'running' | 'success' | 'failed' | 'cancelled' | 'skipped' | 'invalid' | null;
 
+    /**
+     * True once the execution can no longer change status (success, failed, cancelled,
+     * skipped or invalid).
+     */
+    terminal: boolean;
+
     triggerId: string;
 
     triggerName: string | null;
+
+    /**
+     * Why a pending run has not started yet: the current phone state when the phone is
+     * busy, otherwise the last reason the dispatcher observed (may lag up to one
+     * dispatcher pass); null for every other execution. starting: a phone is being
+     * prepared, a start is being given back, or the job is submitted. phone_busy: the
+     * phone this execution needs is running another execution or held by another task.
+     * previous_run_active: an earlier run of the same flow is still active.
+     * phone_not_ready: the phone was last observed not ready and is retried shortly.
+     * no_free_phone: every phone of the batch pool was last observed busy.
+     * repair_in_progress: the flow was last observed being repaired. batch_paused: the
+     * batch was last observed not admitting runs. queued: waiting its turn.
+     */
+    waitingReason:
+      | 'starting'
+      | 'phone_busy'
+      | 'previous_run_active'
+      | 'phone_not_ready'
+      | 'no_free_phone'
+      | 'repair_in_progress'
+      | 'batch_paused'
+      | 'queued'
+      | null;
 
     /**
      * Opaque result blob ({ steps: [...] } or historical dry-run { actions: [...] }).
@@ -394,7 +688,8 @@ export namespace ExecutionListResponse {
      * string (e.g. success/failed/stopped); it is optional and absent on older
      * executions, so clients must not assume its presence. With `include=input` on the
      * detail request each step (loop children included) also carries `input`; see that
-     * parameter.
+     * parameter. Function steps carry `marketplace`: true when the run belongs to a
+     * function of another organisation.
      */
     result?: unknown;
   }
@@ -441,10 +736,21 @@ export namespace ExecutionAbortResponse {
     id: string;
 
     /**
+     * Flow batch this execution ran an item of; null for every other run.
+     */
+    batchId: string | null;
+
+    /**
      * Device this execution targets (the job's deviceId). Null for device-less
      * (event-only) runs.
      */
     deviceId: string | null;
+
+    /**
+     * When the execution was enqueued; fixed for the life of the execution. Null on
+     * executions created before this field was recorded.
+     */
+    enqueuedAt: string | null;
 
     error: string | null;
 
@@ -474,13 +780,46 @@ export namespace ExecutionAbortResponse {
      */
     recordingId: string | null;
 
+    /**
+     * When the execution started running. Null while it waits and for an execution
+     * that never started.
+     */
     startedAt: string | null;
 
     status: 'pending' | 'running' | 'success' | 'failed' | 'cancelled' | 'skipped' | 'invalid' | null;
 
+    /**
+     * True once the execution can no longer change status (success, failed, cancelled,
+     * skipped or invalid).
+     */
+    terminal: boolean;
+
     triggerId: string;
 
     triggerName: string | null;
+
+    /**
+     * Why a pending run has not started yet: the current phone state when the phone is
+     * busy, otherwise the last reason the dispatcher observed (may lag up to one
+     * dispatcher pass); null for every other execution. starting: a phone is being
+     * prepared, a start is being given back, or the job is submitted. phone_busy: the
+     * phone this execution needs is running another execution or held by another task.
+     * previous_run_active: an earlier run of the same flow is still active.
+     * phone_not_ready: the phone was last observed not ready and is retried shortly.
+     * no_free_phone: every phone of the batch pool was last observed busy.
+     * repair_in_progress: the flow was last observed being repaired. batch_paused: the
+     * batch was last observed not admitting runs. queued: waiting its turn.
+     */
+    waitingReason:
+      | 'starting'
+      | 'phone_busy'
+      | 'previous_run_active'
+      | 'phone_not_ready'
+      | 'no_free_phone'
+      | 'repair_in_progress'
+      | 'batch_paused'
+      | 'queued'
+      | null;
 
     /**
      * Opaque result blob ({ steps: [...] } or historical dry-run { actions: [...] }).
@@ -493,7 +832,8 @@ export namespace ExecutionAbortResponse {
      * string (e.g. success/failed/stopped); it is optional and absent on older
      * executions, so clients must not assume its presence. With `include=input` on the
      * detail request each step (loop children included) also carries `input`; see that
-     * parameter.
+     * parameter. Function steps carry `marketplace`: true when the run belongs to a
+     * function of another organisation.
      */
     result?: unknown;
   }
@@ -558,14 +898,29 @@ export interface ExecutionRetrieveParams {
 }
 
 export interface ExecutionListParams {
-  flowId?: string;
+  /**
+   * Only include executions of flows currently assigned to these agents.
+   * Comma-separated, at most 100.
+   */
+  agentId?: Array<string>;
+
+  /**
+   * Only include executions of this flow batch.
+   */
+  batchId?: string;
+
+  /**
+   * Only include executions of these flows. Comma-separated, at most 100.
+   */
+  flowId?: Array<string>;
 
   from?: string | null;
 
   invocationId?: string;
 
   /**
-   * Only include these execution kinds. Omit to include all kinds.
+   * Only include these execution kinds. Omit to include all kinds. Comma-separated,
+   * at most 100.
    */
   kind?: Array<'live' | 'dry_run' | 'verification'>;
 
@@ -573,9 +928,23 @@ export interface ExecutionListParams {
 
   orderByDirection?: 'asc' | 'desc';
 
+  /**
+   * Page number, starting at 1. Not allowed with `perFlow`.
+   */
   page?: number;
 
+  /**
+   * Items per page. Not allowed with `perFlow`.
+   */
   pageSize?: number;
+
+  /**
+   * Return the newest `perFlow` executions of each flow in `flowId` (1 to 50) in one
+   * read, flows in request order, newest first within a flow, without pagination.
+   * Requires `flowId`; only `flowId`, `kind` and `status` may be combined with it. A
+   * sparse `kind` or `status` filter may scan a flow's history.
+   */
+  perFlow?: number;
 
   search?: string;
 

@@ -28,6 +28,8 @@ export interface LinkCreateResponse {
 
 export namespace LinkCreateResponse {
   export interface Data {
+    id: string;
+
     createdBy: string | null;
 
     credentialName: string;
@@ -38,6 +40,9 @@ export namespace LinkCreateResponse {
 
     packageName: string;
 
+    /**
+     * @deprecated Opaque legacy pair reference; not a physical storage address.
+     */
     secretPath: string;
 
     /**

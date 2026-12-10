@@ -31,15 +31,10 @@ import {
   Apps,
 } from './resources/apps';
 import {
-  FileCancelPendingResponse,
-  FileConfirmResponse,
-  FileDeleteResponse,
   FileListParams,
   FileListResponse,
-  FileUpdateParams,
-  FileUpdateResponse,
-  FileUploadURLParams,
-  FileUploadURLResponse,
+  FileRetrieveResponse,
+  FileUsageResponse,
   Files,
 } from './resources/files';
 import { Identity, IdentityMeResponse } from './resources/identity';
@@ -72,6 +67,7 @@ import {
   AgentModelProfilesResponse,
   Agents,
 } from './resources/agents/agents';
+import { AI } from './resources/ai/ai';
 import { Assistant } from './resources/assistant/assistant';
 import { Compute } from './resources/compute/compute';
 import { Connect } from './resources/connect/connect';
@@ -119,6 +115,7 @@ import {
   MailboxUpdateResponse,
   Mailboxes,
 } from './resources/mailboxes/mailboxes';
+import { Marketplace } from './resources/marketplace/marketplace';
 import {
   MessageListParams,
   MessageListResponse,
@@ -139,6 +136,34 @@ import {
   NumberUpdateResponse,
   Numbers,
 } from './resources/numbers/numbers';
+import {
+  RoutineActivateParams,
+  RoutineActivateResponse,
+  RoutineCapacityParams,
+  RoutineCapacityResponse,
+  RoutineCloneParams,
+  RoutineCloneResponse,
+  RoutineCreateParams,
+  RoutineCreateResponse,
+  RoutineDeleteResponse,
+  RoutineDryRunParams,
+  RoutineDryRunResponse,
+  RoutineListParams,
+  RoutineListResponse,
+  RoutineRetrieveResponse,
+  RoutineRunParams,
+  RoutineRunResponse,
+  RoutineTemplateContextParams,
+  RoutineTemplateContextResponse,
+  RoutineUnblockResponse,
+  RoutineUpdateParams,
+  RoutineUpdateResponse,
+  RoutineValidateParams,
+  RoutineValidateResponse,
+  RoutineVerifyParams,
+  RoutineVerifyResponse,
+  Routines,
+} from './resources/routines/routines';
 import { Store } from './resources/store/store';
 import {
   TaskGetStatusResponse,
@@ -892,6 +917,7 @@ export class Mobilerun {
 
   static toFile = Uploads.toFile;
 
+  ai: API.AI = new API.AI(this);
   apps: API.Apps = new API.Apps(this);
   credentials: API.Credentials = new API.Credentials(this);
   devices: API.Devices = new API.Devices(this);
@@ -909,7 +935,9 @@ export class Mobilerun {
   webhooks: API.Webhooks = new API.Webhooks(this);
   mailboxes: API.Mailboxes = new API.Mailboxes(this);
   routineFiles: API.RoutineFiles = new API.RoutineFiles(this);
+  routines: API.Routines = new API.Routines(this);
   files: API.Files = new API.Files(this);
+  marketplace: API.Marketplace = new API.Marketplace(this);
   agents: API.Agents = new API.Agents(this);
   assistant: API.Assistant = new API.Assistant(this);
   messages: API.Messages = new API.Messages(this);
@@ -917,6 +945,7 @@ export class Mobilerun {
   store: API.Store = new API.Store(this);
 }
 
+Mobilerun.AI = AI;
 Mobilerun.Apps = Apps;
 Mobilerun.Credentials = Credentials;
 Mobilerun.Devices = Devices;
@@ -931,7 +960,9 @@ Mobilerun.Workflows = Workflows;
 Mobilerun.Webhooks = Webhooks;
 Mobilerun.Mailboxes = Mailboxes;
 Mobilerun.RoutineFiles = RoutineFiles;
+Mobilerun.Routines = Routines;
 Mobilerun.Files = Files;
+Mobilerun.Marketplace = Marketplace;
 Mobilerun.Agents = Agents;
 Mobilerun.Assistant = Assistant;
 Mobilerun.Messages = Messages;
@@ -940,6 +971,8 @@ Mobilerun.Store = Store;
 
 export declare namespace Mobilerun {
   export type RequestOptions = Opts.RequestOptions;
+
+  export { AI as AI };
 
   export {
     Apps as Apps,
@@ -1072,17 +1105,43 @@ export declare namespace Mobilerun {
   };
 
   export {
-    Files as Files,
-    type FileUpdateResponse as FileUpdateResponse,
-    type FileListResponse as FileListResponse,
-    type FileDeleteResponse as FileDeleteResponse,
-    type FileCancelPendingResponse as FileCancelPendingResponse,
-    type FileConfirmResponse as FileConfirmResponse,
-    type FileUploadURLResponse as FileUploadURLResponse,
-    type FileUpdateParams as FileUpdateParams,
-    type FileListParams as FileListParams,
-    type FileUploadURLParams as FileUploadURLParams,
+    Routines as Routines,
+    type RoutineCreateResponse as RoutineCreateResponse,
+    type RoutineRetrieveResponse as RoutineRetrieveResponse,
+    type RoutineUpdateResponse as RoutineUpdateResponse,
+    type RoutineListResponse as RoutineListResponse,
+    type RoutineDeleteResponse as RoutineDeleteResponse,
+    type RoutineActivateResponse as RoutineActivateResponse,
+    type RoutineCapacityResponse as RoutineCapacityResponse,
+    type RoutineCloneResponse as RoutineCloneResponse,
+    type RoutineDryRunResponse as RoutineDryRunResponse,
+    type RoutineRunResponse as RoutineRunResponse,
+    type RoutineTemplateContextResponse as RoutineTemplateContextResponse,
+    type RoutineUnblockResponse as RoutineUnblockResponse,
+    type RoutineValidateResponse as RoutineValidateResponse,
+    type RoutineVerifyResponse as RoutineVerifyResponse,
+    type RoutineCreateParams as RoutineCreateParams,
+    type RoutineUpdateParams as RoutineUpdateParams,
+    type RoutineListParams as RoutineListParams,
+    type RoutineActivateParams as RoutineActivateParams,
+    type RoutineCapacityParams as RoutineCapacityParams,
+    type RoutineCloneParams as RoutineCloneParams,
+    type RoutineDryRunParams as RoutineDryRunParams,
+    type RoutineRunParams as RoutineRunParams,
+    type RoutineTemplateContextParams as RoutineTemplateContextParams,
+    type RoutineValidateParams as RoutineValidateParams,
+    type RoutineVerifyParams as RoutineVerifyParams,
   };
+
+  export {
+    Files as Files,
+    type FileRetrieveResponse as FileRetrieveResponse,
+    type FileListResponse as FileListResponse,
+    type FileUsageResponse as FileUsageResponse,
+    type FileListParams as FileListParams,
+  };
+
+  export { Marketplace as Marketplace };
 
   export {
     Agents as Agents,
