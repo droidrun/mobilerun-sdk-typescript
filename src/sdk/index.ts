@@ -373,7 +373,7 @@ export class AppManager {
   }
 
   list(params?: AppsAPI.AppListParams, options?: RequestOptions): ObjectPager<App, AppsAPI.AppListResponse> {
-    const load = async (page: number): Promise<PagedObjectPage<App, AppsAPI.AppListResponse>> => {
+    const load = async (page: number | undefined): Promise<PagedObjectPage<App, AppsAPI.AppListResponse>> => {
       const pageOptions = pageRequestOptions(options, 'page', page, {
         order: params?.['order'],
         page: params?.['page'],
@@ -400,7 +400,7 @@ export class AppManager {
         },
       );
     };
-    return new ObjectPager(() => load(params?.['page'] ?? 1));
+    return new ObjectPager(() => load(params?.['page']));
   }
 
   /**
@@ -765,7 +765,9 @@ export class DeviceManager {
     params?: DevicesAPI.DeviceListParams,
     options?: RequestOptions,
   ): ObjectPager<Device, DevicesAPI.DeviceListResponse> {
-    const load = async (page: number): Promise<PagedObjectPage<Device, DevicesAPI.DeviceListResponse>> => {
+    const load = async (
+      page: number | undefined,
+    ): Promise<PagedObjectPage<Device, DevicesAPI.DeviceListResponse>> => {
       const pageOptions = pageRequestOptions(options, 'page', page, {
         country: params?.['country'],
         createdAfter: params?.['createdAfter'],
@@ -799,7 +801,7 @@ export class DeviceManager {
         },
       );
     };
-    return new ObjectPager(() => load(params?.['page'] ?? 1));
+    return new ObjectPager(() => load(params?.['page']));
   }
 
   /**
@@ -1000,7 +1002,7 @@ export class TrafficSessionManager {
     options?: RequestOptions,
   ): ObjectPager<TrafficSession, TrafficSessionsAPI.TrafficSessionListResponse> {
     const load = async (
-      page: number,
+      page: number | undefined,
     ): Promise<PagedObjectPage<TrafficSession, TrafficSessionsAPI.TrafficSessionListResponse>> => {
       const pageOptions = pageRequestOptions(options, 'page', page, {
         page: params?.['page'],
@@ -1028,7 +1030,7 @@ export class TrafficSessionManager {
         },
       );
     };
-    return new ObjectPager(() => load(params?.['page'] ?? 1));
+    return new ObjectPager(() => load(params?.['page']));
   }
 }
 
@@ -1148,7 +1150,7 @@ export class ComputeFunctionManager {
     options?: RequestOptions,
   ): ObjectPager<ComputeFunction, FunctionsAPI.FunctionListResponse> {
     const load = async (
-      page: number,
+      page: number | undefined,
     ): Promise<PagedObjectPage<ComputeFunction, FunctionsAPI.FunctionListResponse>> => {
       const pageOptions = pageRequestOptions(options, 'page', page, {
         page: params?.['page'],
@@ -1173,7 +1175,7 @@ export class ComputeFunctionManager {
         },
       );
     };
-    return new ObjectPager(() => load(params?.['page'] ?? 1));
+    return new ObjectPager(() => load(params?.['page']));
   }
 
   /**
@@ -1209,7 +1211,7 @@ export class RunManager {
   }
 
   list(params?: RunsAPI.RunListParams, options?: RequestOptions): ObjectPager<Run, RunsAPI.RunListResponse> {
-    const load = async (page: number): Promise<PagedObjectPage<Run, RunsAPI.RunListResponse>> => {
+    const load = async (page: number | undefined): Promise<PagedObjectPage<Run, RunsAPI.RunListResponse>> => {
       const pageOptions = pageRequestOptions(options, 'page', page, {
         functionId: params?.['functionId'],
         page: params?.['page'],
@@ -1232,7 +1234,7 @@ export class RunManager {
         },
       );
     };
-    return new ObjectPager(() => load(params?.['page'] ?? 1));
+    return new ObjectPager(() => load(params?.['page']));
   }
 }
 
@@ -1275,7 +1277,7 @@ export class SandboxManager {
     options?: RequestOptions,
   ): ObjectPager<Sandbox, SandboxesAPI.SandboxListResponse> {
     const load = async (
-      page: number,
+      page: number | undefined,
     ): Promise<PagedObjectPage<Sandbox, SandboxesAPI.SandboxListResponse>> => {
       const pageOptions = pageRequestOptions(options, 'page', page, {
         page: params?.['page'],
@@ -1298,7 +1300,7 @@ export class SandboxManager {
         },
       );
     };
-    return new ObjectPager(() => load(params?.['page'] ?? 1));
+    return new ObjectPager(() => load(params?.['page']));
   }
 }
 
@@ -1329,7 +1331,7 @@ export class ConnectProxyManager {
     options?: RequestOptions,
   ): ObjectPager<ConnectProxy, ConnectProxiesAPI.ProxyListResponse> {
     const load = async (
-      page: number,
+      page: number | undefined,
     ): Promise<PagedObjectPage<ConnectProxy, ConnectProxiesAPI.ProxyListResponse>> => {
       const pageOptions = pageRequestOptions(options, 'page', page, {
         country: params?.['country'],
@@ -1353,7 +1355,7 @@ export class ConnectProxyManager {
         },
       );
     };
-    return new ObjectPager(() => load(params?.['page'] ?? 1));
+    return new ObjectPager(() => load(params?.['page']));
   }
 
   /**
@@ -1404,7 +1406,9 @@ export class ConnectUserManager {
     params?: UsersAPI.UserListParams,
     options?: RequestOptions,
   ): ObjectPager<ConnectUser, UsersAPI.UserListResponse> {
-    const load = async (page: number): Promise<PagedObjectPage<ConnectUser, UsersAPI.UserListResponse>> => {
+    const load = async (
+      page: number | undefined,
+    ): Promise<PagedObjectPage<ConnectUser, UsersAPI.UserListResponse>> => {
       const pageOptions = pageRequestOptions(options, 'page', page, {
         page: params?.['page'],
         pageSize: params?.['pageSize'],
@@ -1426,7 +1430,7 @@ export class ConnectUserManager {
         },
       );
     };
-    return new ObjectPager(() => load(params?.['page'] ?? 1));
+    return new ObjectPager(() => load(params?.['page']));
   }
 }
 
@@ -1456,7 +1460,9 @@ export class TaskManager {
     params?: TasksAPI.TaskListParams,
     options?: RequestOptions,
   ): ObjectPager<Task, TasksAPI.TaskListResponse> {
-    const load = async (page: number): Promise<PagedObjectPage<Task, TasksAPI.TaskListResponse>> => {
+    const load = async (
+      page: number | undefined,
+    ): Promise<PagedObjectPage<Task, TasksAPI.TaskListResponse>> => {
       const pageOptions = pageRequestOptions(options, 'page', page, {
         createdBy: params?.['createdBy'],
         deviceId: params?.['deviceId'],
@@ -1485,7 +1491,7 @@ export class TaskManager {
         },
       );
     };
-    return new ObjectPager(() => load(params?.['page'] ?? 1));
+    return new ObjectPager(() => load(params?.['page']));
   }
 
   /**
@@ -1580,7 +1586,9 @@ export class TriggerManager {
     params?: TriggersAPI.TriggerListParams,
     options?: RequestOptions,
   ): ObjectPager<Trigger, TriggersAPI.TriggerListResponse> {
-    const load = async (page: number): Promise<PagedObjectPage<Trigger, TriggersAPI.TriggerListResponse>> => {
+    const load = async (
+      page: number | undefined,
+    ): Promise<PagedObjectPage<Trigger, TriggersAPI.TriggerListResponse>> => {
       const pageOptions = pageRequestOptions(options, 'page', page, {
         activation: params?.['activation'],
         eventType: params?.['eventType'],
@@ -1606,7 +1614,7 @@ export class TriggerManager {
         },
       );
     };
-    return new ObjectPager(() => load(params?.['page'] ?? 1));
+    return new ObjectPager(() => load(params?.['page']));
   }
 }
 
@@ -1642,7 +1650,7 @@ export class CatalogEntryManager {
     options?: RequestOptions,
   ): ObjectPager<CatalogEntry, ActionCatalogAPI.ActionCatalogListResponse> {
     const load = async (
-      page: number,
+      page: number | undefined,
     ): Promise<PagedObjectPage<CatalogEntry, ActionCatalogAPI.ActionCatalogListResponse>> => {
       const pageOptions = pageRequestOptions(options, 'page', page, {
         page: params?.['page'],
@@ -1666,7 +1674,7 @@ export class CatalogEntryManager {
         },
       );
     };
-    return new ObjectPager(() => load(params?.['page'] ?? 1));
+    return new ObjectPager(() => load(params?.['page']));
   }
 }
 
@@ -1745,7 +1753,7 @@ export class WorkflowActionManager {
     options?: RequestOptions,
   ): ObjectPager<WorkflowAction, WorkflowsActionsAPI.ActionListResponse> {
     const load = async (
-      page: number,
+      page: number | undefined,
     ): Promise<PagedObjectPage<WorkflowAction, WorkflowsActionsAPI.ActionListResponse>> => {
       const pageOptions = pageRequestOptions(options, 'page', page, {
         orderBy: params?.['orderBy'],
@@ -1772,7 +1780,7 @@ export class WorkflowActionManager {
         },
       );
     };
-    return new ObjectPager(() => load(params?.['page'] ?? 1));
+    return new ObjectPager(() => load(params?.['page']));
   }
 }
 
@@ -1886,7 +1894,9 @@ export class WebhookManager {
     params?: WebhooksAPI.WebhookListParams,
     options?: RequestOptions,
   ): ObjectPager<Webhook, WebhooksAPI.WebhookListResponse> {
-    const load = async (page: number): Promise<PagedObjectPage<Webhook, WebhooksAPI.WebhookListResponse>> => {
+    const load = async (
+      page: number | undefined,
+    ): Promise<PagedObjectPage<Webhook, WebhooksAPI.WebhookListResponse>> => {
       const pageOptions = pageRequestOptions(options, 'page', page, {
         createdBy: params?.['createdBy'],
         kind: params?.['kind'],
@@ -1912,7 +1922,7 @@ export class WebhookManager {
         },
       );
     };
-    return new ObjectPager(() => load(params?.['page'] ?? 1));
+    return new ObjectPager(() => load(params?.['page']));
   }
 
   verify(options: SignatureVerificationOptions): Promise<unknown> {
@@ -1957,7 +1967,7 @@ export class WebhookDeliveryManager {
     options?: RequestOptions,
   ): ObjectPager<WebhookDelivery, DeliveriesAPI.DeliveryListForWebhookResponse> {
     const load = async (
-      page: number,
+      page: number | undefined,
     ): Promise<PagedObjectPage<WebhookDelivery, DeliveriesAPI.DeliveryListForWebhookResponse>> => {
       const pageOptions = pageRequestOptions(options, 'page', page, {
         eventId: params?.['eventId'],
@@ -1986,7 +1996,7 @@ export class WebhookDeliveryManager {
         },
       );
     };
-    return new ObjectPager(() => load(params?.['page'] ?? 1));
+    return new ObjectPager(() => load(params?.['page']));
   }
 }
 
@@ -2041,7 +2051,7 @@ export class MailboxManager {
     options?: RequestOptions,
   ): ObjectPager<Mailbox, MailboxesAPI.MailboxListResponse> {
     const load = async (
-      page: number,
+      page: number | undefined,
     ): Promise<PagedObjectPage<Mailbox, MailboxesAPI.MailboxListResponse>> => {
       const pageOptions = pageRequestOptions(options, 'page', page, {
         page: params?.['page'],
@@ -2063,7 +2073,7 @@ export class MailboxManager {
         },
       );
     };
-    return new ObjectPager(() => load(params?.['page'] ?? 1));
+    return new ObjectPager(() => load(params?.['page']));
   }
 
   /**
@@ -2214,7 +2224,7 @@ export class RoutineFileManager {
     options?: RequestOptions,
   ): ObjectPager<RoutineFile, RoutineFilesAPI.RoutineFileListResponse> {
     const load = async (
-      page: number,
+      page: number | undefined,
     ): Promise<PagedObjectPage<RoutineFile, RoutineFilesAPI.RoutineFileListResponse>> => {
       const pageOptions = pageRequestOptions(options, 'page', page, {
         executionId: params?.['executionId'],
@@ -2239,7 +2249,7 @@ export class RoutineFileManager {
         },
       );
     };
-    return new ObjectPager(() => load(params?.['page'] ?? 1));
+    return new ObjectPager(() => load(params?.['page']));
   }
 
   /**
@@ -2366,7 +2376,7 @@ export class RoutineManager {
     options?: RequestOptions,
   ): ObjectPager<Routine, ResourcesRoutinesAPI.RoutineListResponse> {
     const load = async (
-      page: number,
+      page: number | undefined,
     ): Promise<PagedObjectPage<Routine, ResourcesRoutinesAPI.RoutineListResponse>> => {
       const pageOptions = pageRequestOptions(options, 'page', page, {
         agentId: params?.['agentId'],
@@ -2397,7 +2407,7 @@ export class RoutineManager {
         },
       );
     };
-    return new ObjectPager(() => load(params?.['page'] ?? 1));
+    return new ObjectPager(() => load(params?.['page']));
   }
 
   /**
@@ -2481,7 +2491,7 @@ export class RoutineRunManager {
     options?: RequestOptions,
   ): ObjectPager<RoutineRun, RoutinesRunsAPI.RunListResponse> {
     const load = async (
-      page: number,
+      page: number | undefined,
     ): Promise<PagedObjectPage<RoutineRun, RoutinesRunsAPI.RunListResponse>> => {
       const pageOptions = pageRequestOptions(options, 'page', page, {
         agentId: params?.['agentId'],
@@ -2516,7 +2526,7 @@ export class RoutineRunManager {
         },
       );
     };
-    return new ObjectPager(() => load(params?.['page'] ?? 1));
+    return new ObjectPager(() => load(params?.['page']));
   }
 
   /**
@@ -2586,7 +2596,7 @@ export class RoutineBatchManager {
     options?: RequestOptions,
   ): ObjectPager<RoutineBatch, BatchesAPI.BatchListResponse> {
     const load = async (
-      page: number,
+      page: number | undefined,
     ): Promise<PagedObjectPage<RoutineBatch, BatchesAPI.BatchListResponse>> => {
       const pageOptions = pageRequestOptions(options, 'page', page, {
         page: params?.['page'],
@@ -2615,7 +2625,7 @@ export class RoutineBatchManager {
         },
       );
     };
-    return new ObjectPager(() => load(params?.['page'] ?? 1));
+    return new ObjectPager(() => load(params?.['page']));
   }
 }
 
@@ -2920,7 +2930,7 @@ export class NumberMessageManager {
     options?: RequestOptions,
   ): ObjectPager<NumberMessage, ResourcesMessagesAPI.MessageListResponse> {
     const load = async (
-      page: number,
+      page: number | undefined,
     ): Promise<PagedObjectPage<NumberMessage, ResourcesMessagesAPI.MessageListResponse>> => {
       const pageOptions = pageRequestOptions(options, 'page', page, {
         direction: params?.['direction'],
@@ -2948,7 +2958,7 @@ export class NumberMessageManager {
         },
       );
     };
-    return new ObjectPager(() => load(params?.['page'] ?? 1));
+    return new ObjectPager(() => load(params?.['page']));
   }
 }
 
@@ -2997,7 +3007,7 @@ export class PhoneNumberManager {
     options?: RequestOptions,
   ): ObjectPager<PhoneNumber, NumbersAPI.NumberListResponse> {
     const load = async (
-      page: number,
+      page: number | undefined,
     ): Promise<PagedObjectPage<PhoneNumber, NumbersAPI.NumberListResponse>> => {
       const pageOptions = pageRequestOptions(options, 'page', page, {
         page: params?.['page'],
@@ -3019,7 +3029,7 @@ export class PhoneNumberManager {
         },
       );
     };
-    return new ObjectPager(() => load(params?.['page'] ?? 1));
+    return new ObjectPager(() => load(params?.['page']));
   }
 
   /**
@@ -5125,7 +5135,7 @@ export class ComputeFunction {
         options?: RequestOptions,
       ): ObjectPager<Run, FunctionsRunsAPI.RunListResponse> => {
         const load = async (
-          page: number,
+          page: number | undefined,
         ): Promise<PagedObjectPage<Run, FunctionsRunsAPI.RunListResponse>> => {
           const pageOptions = pageRequestOptions(options, 'page', page, {
             page: params?.['page'],
@@ -5152,7 +5162,7 @@ export class ComputeFunction {
             },
           );
         };
-        return new ObjectPager(() => load(params?.['page'] ?? 1));
+        return new ObjectPager(() => load(params?.['page']));
       },
       /**
        * Returns 200 with the finished run when it ends within `waitS`, else 202 with the
@@ -8055,7 +8065,7 @@ export class PhoneNumber {
         options?: RequestOptions,
       ): ObjectPager<NumberMessage, NumbersMessagesAPI.MessageListResponse> => {
         const load = async (
-          page: number,
+          page: number | undefined,
         ): Promise<PagedObjectPage<NumberMessage, NumbersMessagesAPI.MessageListResponse>> => {
           const pageOptions = pageRequestOptions(options, 'page', page, {
             direction: params?.['direction'],
@@ -8083,7 +8093,7 @@ export class PhoneNumber {
             },
           );
         };
-        return new ObjectPager(() => load(params?.['page'] ?? 1));
+        return new ObjectPager(() => load(params?.['page']));
       },
       /**
        * Deletes one of the caller's messages. Inbound messages received on a BYO phone

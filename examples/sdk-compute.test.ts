@@ -303,7 +303,7 @@ test.each(['functions', 'runs', 'sandboxes'] as const)(
     expect(next.items[0]).toBeInstanceOf(
       { functions: ComputeFunction, runs: Run, sandboxes: Sandbox }[resource],
     );
-    expect(t.requests.map((r) => r.url.searchParams.get('page'))).toEqual(['1', '2']);
+    expect(t.requests.map((r) => r.url.searchParams.get('page'))).toEqual([null, '2']);
     expect(t.requests.map((r) => r.url.searchParams.get('pageSize'))).toEqual(['1', '1']);
   },
 );
@@ -415,7 +415,7 @@ test('files root pages retain filters and snapshot fields', async () => {
   const page = await t.sdk.routineFiles.list({ executionId: 'exec-1', pageSize: 1 });
   const second = await page.getNextPage();
   expect(second.items[0]).toBeInstanceOf(RoutineFile);
-  expect(t.requests.map((r) => r.url.searchParams.get('page'))).toEqual(['1', '2']);
+  expect(t.requests.map((r) => r.url.searchParams.get('page'))).toEqual([null, '2']);
   expect(t.requests[1]?.url.searchParams.get('executionId')).toBe('exec-1');
   expect(page.items[0]?.info).toEqual(file);
 });
