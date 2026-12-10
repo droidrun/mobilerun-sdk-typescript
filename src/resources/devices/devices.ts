@@ -336,6 +336,17 @@ export class Devices extends APIResource {
   }
 
   /**
+   * Returns state intervals and availability for the current owner within a window
+   * of up to 90 days.
+   */
+  stateHistory(
+    query: DeviceStateHistoryParams,
+    options?: RequestOptions,
+  ): APIPromise<DeviceStateHistoryResponse> {
+    return this._client.get('/devices/state-history', { query, ...options });
+  }
+
+  /**
    * Parks the device: its data, apps and identity are kept, but nothing runs and
    * nothing is billed until it is resumed. Hosted subscription devices refuse a new
    * park with 400 DEVICE_TOOL_UNSUPPORTED. Stop remains available for cleanup when
@@ -515,8 +526,8 @@ export interface DeviceCreateResponse {
     | 'IDLE_TIMEOUT';
 
   /**
-   * When devices-api recorded the stop reason (RFC 3339). Present only while state
-   * is stopped and a reason is recorded.
+   * When the stop reason was recorded (RFC 3339). Present only while state is
+   * stopped and a reason is recorded.
    */
   stopReasonAt?: string;
 
@@ -628,8 +639,8 @@ export interface DeviceRetrieveResponse {
     | 'IDLE_TIMEOUT';
 
   /**
-   * When devices-api recorded the stop reason (RFC 3339). Present only while state
-   * is stopped and a reason is recorded.
+   * When the stop reason was recorded (RFC 3339). Present only while state is
+   * stopped and a reason is recorded.
    */
   stopReasonAt?: string;
 
@@ -753,8 +764,8 @@ export namespace DeviceListResponse {
       | 'IDLE_TIMEOUT';
 
     /**
-     * When devices-api recorded the stop reason (RFC 3339). Present only while state
-     * is stopped and a reason is recorded.
+     * When the stop reason was recorded (RFC 3339). Present only while state is
+     * stopped and a reason is recorded.
      */
     stopReasonAt?: string;
 
@@ -877,6 +888,8 @@ export namespace DeviceRetrieveCapabilitiesResponse {
 
     shell: boolean;
 
+    smsSend: boolean;
+
     stop: boolean;
 
     stream: boolean;
@@ -987,8 +1000,8 @@ export interface DeviceSetNameResponse {
     | 'IDLE_TIMEOUT';
 
   /**
-   * When devices-api recorded the stop reason (RFC 3339). Present only while state
-   * is stopped and a reason is recorded.
+   * When the stop reason was recorded (RFC 3339). Present only while state is
+   * stopped and a reason is recorded.
    */
   stopReasonAt?: string;
 
@@ -1002,6 +1015,52 @@ export interface DeviceSetNameResponse {
    * @deprecated Deprecated: use ownerId/createdBy.
    */
   userId?: string;
+}
+
+export interface DeviceStateHistoryResponse {
+  devices: Array<DeviceStateHistoryResponse.Device> | null;
+
+  from: string;
+
+  to: string;
+
+  /**
+   * True when device or state-row limits omit results.
+   */
+  truncated: boolean;
+
+  /**
+   * A URL to the JSON Schema for this object.
+   */
+  $schema?: string;
+}
+
+export namespace DeviceStateHistoryResponse {
+  export interface Device {
+    availability: Device.Availability;
+
+    deviceId: string;
+
+    intervals: Array<Device.Interval> | null;
+  }
+
+  export namespace Device {
+    export interface Availability {
+      availableSeconds: number;
+
+      eligibleSeconds: number;
+
+      ratio: number | null;
+    }
+
+    export interface Interval {
+      from: string;
+
+      state: string;
+
+      to: string;
+    }
+  }
 }
 
 export interface DeviceSummaryResponse {
@@ -1113,8 +1172,8 @@ export interface DeviceUpdateIdleTimeoutResponse {
     | 'IDLE_TIMEOUT';
 
   /**
-   * When devices-api recorded the stop reason (RFC 3339). Present only while state
-   * is stopped and a reason is recorded.
+   * When the stop reason was recorded (RFC 3339). Present only while state is
+   * stopped and a reason is recorded.
    */
   stopReasonAt?: string;
 
@@ -1226,8 +1285,8 @@ export interface DeviceWaitReadyResponse {
     | 'IDLE_TIMEOUT';
 
   /**
-   * When devices-api recorded the stop reason (RFC 3339). Present only while state
-   * is stopped and a reason is recorded.
+   * When the stop reason was recorded (RFC 3339). Present only while state is
+   * stopped and a reason is recorded.
    */
   stopReasonAt?: string;
 
@@ -1484,6 +1543,18 @@ export interface DeviceSetNameParams {
   name: string;
 }
 
+export interface DeviceStateHistoryParams {
+  /**
+   * Inclusive history window start.
+   */
+  from: string;
+
+  /**
+   * Exclusive history window end.
+   */
+  to: string;
+}
+
 export interface DeviceSummaryParams {
   state?: Array<
     | 'creating'
@@ -1550,6 +1621,7 @@ export declare namespace Devices {
     type DeviceFingerprintResponse as DeviceFingerprintResponse,
     type DeviceRetrieveCapabilitiesResponse as DeviceRetrieveCapabilitiesResponse,
     type DeviceSetNameResponse as DeviceSetNameResponse,
+    type DeviceStateHistoryResponse as DeviceStateHistoryResponse,
     type DeviceSummaryResponse as DeviceSummaryResponse,
     type DeviceUpdateIdleTimeoutResponse as DeviceUpdateIdleTimeoutResponse,
     type DeviceWaitReadyResponse as DeviceWaitReadyResponse,
@@ -1558,6 +1630,7 @@ export declare namespace Devices {
     type DeviceFingerprintParams as DeviceFingerprintParams,
     type DeviceResetParams as DeviceResetParams,
     type DeviceSetNameParams as DeviceSetNameParams,
+    type DeviceStateHistoryParams as DeviceStateHistoryParams,
     type DeviceSummaryParams as DeviceSummaryParams,
     type DeviceTerminateParams as DeviceTerminateParams,
     type DeviceUpdateIdleTimeoutParams as DeviceUpdateIdleTimeoutParams,
