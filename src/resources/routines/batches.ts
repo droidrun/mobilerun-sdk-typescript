@@ -282,6 +282,8 @@ export namespace BatchItemResult {
        */
       purpose: string;
 
+      sha256: string | null;
+
       sizeBytes: number;
 
       source: 'user' | 'agent' | 'workflow' | 'system';

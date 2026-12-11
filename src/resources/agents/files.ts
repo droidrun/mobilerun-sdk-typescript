@@ -163,6 +163,8 @@ export namespace FileUpdateResponse {
      */
     purpose: string;
 
+    sha256: string | null;
+
     sizeBytes: number;
 
     source: 'user' | 'agent' | 'workflow' | 'system';
@@ -298,6 +300,8 @@ export namespace FileListResponse {
        * Purpose name, see the purposes list.
        */
       purpose: string;
+
+      sha256: string | null;
 
       sizeBytes: number;
 
@@ -446,6 +450,8 @@ export namespace FileConfirmResponse {
      */
     purpose: string;
 
+    sha256: string | null;
+
     sizeBytes: number;
 
     source: 'user' | 'agent' | 'workflow' | 'system';
@@ -582,6 +588,8 @@ export namespace FileListAllResponse {
        */
       purpose: string;
 
+      sha256: string | null;
+
       sizeBytes: number;
 
       source: 'user' | 'agent' | 'workflow' | 'system';
@@ -691,6 +699,8 @@ export namespace FileUploadURLResponse {
      * Purpose name, see the purposes list.
      */
     purpose: string;
+
+    sha256: string | null;
 
     sizeBytes: number;
 

@@ -247,6 +247,8 @@ export namespace ServerlessFunction {
        */
       purpose: string;
 
+      sha256: string | null;
+
       sizeBytes: number;
 
       source: 'user' | 'agent' | 'workflow' | 'system';
