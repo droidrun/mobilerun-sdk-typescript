@@ -55,6 +55,11 @@ export namespace FunctionRetrieveResponse {
 
     slug: string;
 
+    /**
+     * Extra function minutes charged once per succeeded run; null = no fee.
+     */
+    successFeeMinutes: number | null;
+
     summary: string;
 
     title: string;
@@ -193,6 +198,11 @@ export namespace FunctionListResponse {
       publisher: Item.Publisher;
 
       slug: string;
+
+      /**
+       * Extra function minutes charged once per succeeded run; null = no fee.
+       */
+      successFeeMinutes: number | null;
 
       summary: string;
 
