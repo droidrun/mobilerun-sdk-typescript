@@ -14,7 +14,20 @@ export {
   type ConversationCreateParams,
   type ConversationListParams,
 } from './conversations';
-export { Files, type FileListResponse, type FileListParams } from './files';
+export {
+  Files,
+  type FileUpdateResponse,
+  type FileListResponse,
+  type FileDeleteResponse,
+  type FileCancelPendingResponse,
+  type FileConfirmResponse,
+  type FileListAllResponse,
+  type FileUploadURLResponse,
+  type FileUpdateParams,
+  type FileListParams,
+  type FileListAllParams,
+  type FileUploadURLParams,
+} from './files';
 export { Profile, type ProfileUpdateResponse, type ProfileUpdateParams } from './profile';
 export {
   Requests,
