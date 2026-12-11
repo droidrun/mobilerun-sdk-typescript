@@ -680,6 +680,8 @@ Types:
 - <code><a href="./src/resources/connect/proxies.ts">ProxyEnsureHealthyResponse</a></code>
 - <code><a href="./src/resources/connect/proxies.ts">ProxyListConnectionsResponse</a></code>
 - <code><a href="./src/resources/connect/proxies.ts">ProxyPingResponse</a></code>
+- <code><a href="./src/resources/connect/proxies.ts">ProxyQuotaResponse</a></code>
+- <code><a href="./src/resources/connect/proxies.ts">ProxyRotateResponse</a></code>
 
 Methods:
 
@@ -692,6 +694,8 @@ Methods:
 - <code title="post /connect/proxies/{id}/ensure-healthy">client.connect.proxies.<a href="./src/resources/connect/proxies.ts">ensureHealthy</a>(id) -> ProxyEnsureHealthyResponse</code>
 - <code title="get /connect/proxies/{id}/connections">client.connect.proxies.<a href="./src/resources/connect/proxies.ts">listConnections</a>(id, { ...params }) -> ProxyListConnectionsResponse</code>
 - <code title="get /connect/proxies/{id}/ping">client.connect.proxies.<a href="./src/resources/connect/proxies.ts">ping</a>(id) -> ProxyPingResponse</code>
+- <code title="get /connect/proxies/{id}/quota">client.connect.proxies.<a href="./src/resources/connect/proxies.ts">quota</a>(id) -> ProxyQuotaResponse</code>
+- <code title="post /connect/proxies/{id}/rotate">client.connect.proxies.<a href="./src/resources/connect/proxies.ts">rotate</a>(id) -> ProxyRotateResponse</code>
 
 ## Users
 
