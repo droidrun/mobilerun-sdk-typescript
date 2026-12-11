@@ -42,6 +42,13 @@ import {
   FileUploadParams,
   Files,
 } from './files';
+import * as IdleTimeoutAPI from './idle-timeout';
+import {
+  IdleTimeout,
+  IdleTimeoutRetrieveResponse,
+  IdleTimeoutUpdateParams,
+  IdleTimeoutUpdateResponse,
+} from './idle-timeout';
 import * as KeyboardAPI from './keyboard';
 import { Keyboard, KeyboardClearParams, KeyboardKeyParams, KeyboardWriteParams } from './keyboard';
 import * as KioskAPI from './kiosk';
@@ -81,6 +88,8 @@ import {
 import * as RecordingsAPI from './recordings';
 import {
   RecordingDeleteParams,
+  RecordingListAllParams,
+  RecordingListAllResponse,
   RecordingListParams,
   RecordingListResponse,
   RecordingScreenshotsParams,
@@ -101,8 +110,12 @@ import {
   ScreenshotCaptureResponse,
   ScreenshotDeleteParams,
   ScreenshotImageParams,
+  ScreenshotListAllParams,
+  ScreenshotListAllResponse,
   ScreenshotListParams,
   ScreenshotListResponse,
+  ScreenshotSaveParams,
+  ScreenshotSaveResponse,
   Screenshots,
 } from './screenshots';
 import * as StateAPI from './state';
@@ -151,6 +164,7 @@ import { RequestOptions } from '../../internal/request-options';
 import { path } from '../../internal/utils/path';
 
 export class Devices extends APIResource {
+  idleTimeout: IdleTimeoutAPI.IdleTimeout = new IdleTimeoutAPI.IdleTimeout(this._client);
   actions: ActionsAPI.Actions = new ActionsAPI.Actions(this._client);
   apps: AppsAPI.Apps = new AppsAPI.Apps(this._client);
   esim: EsimAPI.Esim = new EsimAPI.Esim(this._client);
@@ -192,7 +206,8 @@ export class Devices extends APIResource {
   /**
    * Returns the current state and metadata for a single device, including its
    * lifecycle state, type, stream URL, billing strategy, and timestamps. A stream
-   * token is included while the device is active.
+   * token is included while the device is active, but may be omitted when it cannot
+   * be read at that moment. Refetch the device to obtain the stream token.
    */
   retrieve(deviceID: string, options?: RequestOptions): APIPromise<DeviceRetrieveResponse> {
     return this._client.get(path`/devices/${deviceID}`, options);
@@ -224,9 +239,9 @@ export class Devices extends APIResource {
   }
 
   /**
-   * Returns a live snapshot of the device's spoofed identity, including model,
-   * display, identifiers, and carrier. Devices without fingerprint support return an
-   * unsupported-feature error.
+   * Returns a live snapshot of the device profile that apps on the device see,
+   * including model, display, identifiers, and carrier. Devices without fingerprint
+   * support return an unsupported-feature error.
    */
   fingerprint(
     deviceID: string,
@@ -283,9 +298,12 @@ export class Devices extends APIResource {
   }
 
   /**
-   * Wakes a parked device: it first checks that the device can run again, then the
-   * same device starts and per-minute billing resumes. On a device that is not
-   * parked, the request does nothing.
+   * Wakes a parked (`stopped`) device: it first checks that the device can run
+   * again, then the same device starts and per-minute billing resumes. A device
+   * still stopping (state `stopping`) is refused with 409 DEVICE_PARKING; retry once
+   * it is `stopped`. A device held in maintenance is refused with 409
+   * `DEVICE_IN_MAINTENANCE`; only an operator exits maintenance. Unsupported intents
+   * return 400 DEVICE_TOOL_UNSUPPORTED.
    */
   resume(deviceID: string, options?: RequestOptions): APIPromise<void> {
     return this._client.post(path`/devices/${deviceID}/resume`, {
@@ -318,9 +336,25 @@ export class Devices extends APIResource {
   }
 
   /**
+   * Returns state intervals and availability for the current owner within a window
+   * of up to 90 days.
+   */
+  stateHistory(
+    query: DeviceStateHistoryParams,
+    options?: RequestOptions,
+  ): APIPromise<DeviceStateHistoryResponse> {
+    return this._client.get('/devices/state-history', { query, ...options });
+  }
+
+  /**
    * Parks the device: its data, apps and identity are kept, but nothing runs and
-   * nothing is billed until it is resumed. Only devices whose capabilities report
-   * stop=true support this; others return 404.
+   * nothing is billed until it is resumed. Hosted subscription devices refuse a new
+   * park with 400 DEVICE_TOOL_UNSUPPORTED. Stop remains available for cleanup when
+   * the device already targets stopped. Other devices require stop support;
+   * unsupported intents return 400 DEVICE_TOOL_UNSUPPORTED. A customer stop is
+   * refused with 409 DEVICE_PROVISIONING while the device is starting, resuming
+   * (including while waiting for free capacity), or recovering after a reboot, reset
+   * or self-heal; retry once it is `ready`.
    */
   stop(deviceID: string, options?: RequestOptions): APIPromise<void> {
     return this._client.post(path`/devices/${deviceID}/stop`, {
@@ -345,9 +379,11 @@ export class Devices extends APIResource {
    * the owner (API key or user) can instead remove the phone from the account so
    * anyone can pair it again; the phone must be disconnected first, otherwise the
    * request is rejected with 409 BYOD_DEVICE_CONNECTED. Other subscription-billed
-   * devices cannot be terminated with this request; it is rejected with 401. The
-   * `terminateAt` and `previousDeviceId` body fields are reserved for internal use;
-   * requests that set them are rejected with 401.
+   * devices cannot be terminated with this request; it is rejected with 403
+   * FORBIDDEN: Subscription devices are managed through subscription cancellation.
+   * This includes owner requests that set `terminateAt` or `previousDeviceId`. Those
+   * body fields are reserved for internal use; owner requests on other devices that
+   * set them are rejected with 401.
    */
   terminate(
     deviceID: string,
@@ -359,6 +395,29 @@ export class Devices extends APIResource {
       ...options,
       headers: buildHeaders([{ Accept: '*/*' }, options?.headers]),
     });
+  }
+
+  /**
+   * Sets the device's own idle stop setting and returns the updated device.
+   * `minutes` between 5 and 240 sets a custom timeout; `0` turns the idle timer off
+   * for this device; `null` removes the device's own setting, so the workspace
+   * setting (PUT /devices/idle-timeout) applies, and without one the platform
+   * default (a pay-as-you-go device that can be stopped stops after that; other
+   * devices have no timer). The order is device, workspace, platform default. Other
+   * values return 422. While a timer is on, the device is stopped automatically
+   * (state `stopped`, `stopReason` `IDLE_TIMEOUT`) once it has had no client
+   * activity for longer than that: API tool calls, open
+   * stream/adb/browser/frida/port connections and a held lease all count as
+   * activity, reading device state does not. Setting a custom timeout requires a
+   * device whose capabilities report stop=true, otherwise 409; `0` and `null` are
+   * always allowed. The response's `idleTimeoutMinutes` is the effective timeout.
+   */
+  updateIdleTimeout(
+    deviceID: string,
+    body: DeviceUpdateIdleTimeoutParams,
+    options?: RequestOptions,
+  ): APIPromise<DeviceUpdateIdleTimeoutResponse> {
+    return this._client.put(path`/devices/${deviceID}/idle-timeout`, { body, ...options });
   }
 
   /**
@@ -406,14 +465,76 @@ export interface DeviceCreateResponse {
    */
   $schema?: string;
 
-  billingStrategy?: string;
+  /**
+   * How the device is billed: the mode resolved when the device was admitted (never
+   * auto). subscription: the device uses a slot from a subscription. minute: the
+   * device is billed for each minute it is ready.
+   */
+  billingStrategy?: 'subscription' | 'minute';
 
   createdBy?: string;
+
+  /**
+   * The idle timeout this device gets when its own setting is cleared (PUT
+   * idle-timeout with minutes null): the workspace setting when it is set, otherwise
+   * the platform default. Omitted when that is off or does not apply to this device.
+   */
+  idleTimeoutDefaultMinutes?: number;
+
+  /**
+   * The effective idle timeout: minutes without client activity after which the
+   * device is stopped automatically (state stopped, stopReason IDLE_TIMEOUT). It is
+   * the device's own setting when one exists, otherwise the workspace setting (PUT
+   * /devices/idle-timeout), otherwise the platform default; the last two apply to
+   * pay-as-you-go (minute-billed) devices that can be stopped. Omitted while no idle
+   * timer applies (explicitly turned off, or no workspace setting or default for
+   * this device). Change the device's own setting with PUT
+   * /devices/{deviceId}/idle-timeout.
+   */
+  idleTimeoutMinutes?: number;
+
+  /**
+   * Where idleTimeoutMinutes comes from: device = the device's own setting (also
+   * when it is off), workspace = the workspace setting (also when it is off),
+   * default = the platform default. The order is device, workspace, platform
+   * default. Omitted when no idle timer can apply.
+   */
+  idleTimeoutSource?: 'device' | 'workspace' | 'default';
+
+  /**
+   * When the device last had client activity (RFC 3339). Tracked only while the idle
+   * timer is on, to about one minute of precision; omitted otherwise.
+   */
+  lastActivityAt?: string;
 
   ownerId?: string;
 
   providerId?: string;
 
+  /**
+   * Why the device was last stopped. Present only while state is stopped; clients
+   * should use this value instead of parsing stateMessage.
+   */
+  stopReason?:
+    | 'STOP_REQUESTED'
+    | 'MINUTE_BALANCE_EXHAUSTED'
+    | 'RESOURCE_EXHAUSTED'
+    | 'SUBSCRIPTION_REQUIRED'
+    | 'PAYMENT_REQUIRED'
+    | 'DEVICE_OPERATION_FAILED'
+    | 'DEVICE_LEFT'
+    | 'IDLE_TIMEOUT';
+
+  /**
+   * When the stop reason was recorded (RFC 3339). Present only while state is
+   * stopped and a reason is recorded.
+   */
+  stopReasonAt?: string;
+
+  /**
+   * @deprecated Deprecated: mint a short-lived stream token with
+   * client.streamTokens.create (POST /v1/identity/stream-keys) instead.
+   */
   streamToken?: string;
 
   /**
@@ -457,14 +578,76 @@ export interface DeviceRetrieveResponse {
    */
   $schema?: string;
 
-  billingStrategy?: string;
+  /**
+   * How the device is billed: the mode resolved when the device was admitted (never
+   * auto). subscription: the device uses a slot from a subscription. minute: the
+   * device is billed for each minute it is ready.
+   */
+  billingStrategy?: 'subscription' | 'minute';
 
   createdBy?: string;
+
+  /**
+   * The idle timeout this device gets when its own setting is cleared (PUT
+   * idle-timeout with minutes null): the workspace setting when it is set, otherwise
+   * the platform default. Omitted when that is off or does not apply to this device.
+   */
+  idleTimeoutDefaultMinutes?: number;
+
+  /**
+   * The effective idle timeout: minutes without client activity after which the
+   * device is stopped automatically (state stopped, stopReason IDLE_TIMEOUT). It is
+   * the device's own setting when one exists, otherwise the workspace setting (PUT
+   * /devices/idle-timeout), otherwise the platform default; the last two apply to
+   * pay-as-you-go (minute-billed) devices that can be stopped. Omitted while no idle
+   * timer applies (explicitly turned off, or no workspace setting or default for
+   * this device). Change the device's own setting with PUT
+   * /devices/{deviceId}/idle-timeout.
+   */
+  idleTimeoutMinutes?: number;
+
+  /**
+   * Where idleTimeoutMinutes comes from: device = the device's own setting (also
+   * when it is off), workspace = the workspace setting (also when it is off),
+   * default = the platform default. The order is device, workspace, platform
+   * default. Omitted when no idle timer can apply.
+   */
+  idleTimeoutSource?: 'device' | 'workspace' | 'default';
+
+  /**
+   * When the device last had client activity (RFC 3339). Tracked only while the idle
+   * timer is on, to about one minute of precision; omitted otherwise.
+   */
+  lastActivityAt?: string;
 
   ownerId?: string;
 
   providerId?: string;
 
+  /**
+   * Why the device was last stopped. Present only while state is stopped; clients
+   * should use this value instead of parsing stateMessage.
+   */
+  stopReason?:
+    | 'STOP_REQUESTED'
+    | 'MINUTE_BALANCE_EXHAUSTED'
+    | 'RESOURCE_EXHAUSTED'
+    | 'SUBSCRIPTION_REQUIRED'
+    | 'PAYMENT_REQUIRED'
+    | 'DEVICE_OPERATION_FAILED'
+    | 'DEVICE_LEFT'
+    | 'IDLE_TIMEOUT';
+
+  /**
+   * When the stop reason was recorded (RFC 3339). Present only while state is
+   * stopped and a reason is recorded.
+   */
+  stopReasonAt?: string;
+
+  /**
+   * @deprecated Deprecated: mint a short-lived stream token with
+   * client.streamTokens.create (POST /v1/identity/stream-keys) instead.
+   */
   streamToken?: string;
 
   /**
@@ -520,14 +703,76 @@ export namespace DeviceListResponse {
      */
     $schema?: string;
 
-    billingStrategy?: string;
+    /**
+     * How the device is billed: the mode resolved when the device was admitted (never
+     * auto). subscription: the device uses a slot from a subscription. minute: the
+     * device is billed for each minute it is ready.
+     */
+    billingStrategy?: 'subscription' | 'minute';
 
     createdBy?: string;
+
+    /**
+     * The idle timeout this device gets when its own setting is cleared (PUT
+     * idle-timeout with minutes null): the workspace setting when it is set, otherwise
+     * the platform default. Omitted when that is off or does not apply to this device.
+     */
+    idleTimeoutDefaultMinutes?: number;
+
+    /**
+     * The effective idle timeout: minutes without client activity after which the
+     * device is stopped automatically (state stopped, stopReason IDLE_TIMEOUT). It is
+     * the device's own setting when one exists, otherwise the workspace setting (PUT
+     * /devices/idle-timeout), otherwise the platform default; the last two apply to
+     * pay-as-you-go (minute-billed) devices that can be stopped. Omitted while no idle
+     * timer applies (explicitly turned off, or no workspace setting or default for
+     * this device). Change the device's own setting with PUT
+     * /devices/{deviceId}/idle-timeout.
+     */
+    idleTimeoutMinutes?: number;
+
+    /**
+     * Where idleTimeoutMinutes comes from: device = the device's own setting (also
+     * when it is off), workspace = the workspace setting (also when it is off),
+     * default = the platform default. The order is device, workspace, platform
+     * default. Omitted when no idle timer can apply.
+     */
+    idleTimeoutSource?: 'device' | 'workspace' | 'default';
+
+    /**
+     * When the device last had client activity (RFC 3339). Tracked only while the idle
+     * timer is on, to about one minute of precision; omitted otherwise.
+     */
+    lastActivityAt?: string;
 
     ownerId?: string;
 
     providerId?: string;
 
+    /**
+     * Why the device was last stopped. Present only while state is stopped; clients
+     * should use this value instead of parsing stateMessage.
+     */
+    stopReason?:
+      | 'STOP_REQUESTED'
+      | 'MINUTE_BALANCE_EXHAUSTED'
+      | 'RESOURCE_EXHAUSTED'
+      | 'SUBSCRIPTION_REQUIRED'
+      | 'PAYMENT_REQUIRED'
+      | 'DEVICE_OPERATION_FAILED'
+      | 'DEVICE_LEFT'
+      | 'IDLE_TIMEOUT';
+
+    /**
+     * When the stop reason was recorded (RFC 3339). Present only while state is
+     * stopped and a reason is recorded.
+     */
+    stopReasonAt?: string;
+
+    /**
+     * @deprecated Deprecated: mint a short-lived stream token with
+     * client.streamTokens.create (POST /v1/identity/stream-keys) instead.
+     */
     streamToken?: string;
 
     /**
@@ -615,7 +860,7 @@ export namespace DeviceRetrieveCapabilitiesResponse {
 
     geo: boolean;
 
-    humanTouch: boolean;
+    humanize: boolean;
 
     identityReset: boolean;
 
@@ -633,9 +878,17 @@ export namespace DeviceRetrieveCapabilitiesResponse {
 
     reset: boolean;
 
+    resetPreserve: Array<'proxy' | 'location' | 'locale' | 'timezone'>;
+
+    setFingerprint: boolean;
+
+    setGeo: boolean;
+
+    setTime: boolean;
+
     shell: boolean;
 
-    spoofing: boolean;
+    smsSend: boolean;
 
     stop: boolean;
 
@@ -686,20 +939,128 @@ export interface DeviceSetNameResponse {
    */
   $schema?: string;
 
-  billingStrategy?: string;
+  /**
+   * How the device is billed: the mode resolved when the device was admitted (never
+   * auto). subscription: the device uses a slot from a subscription. minute: the
+   * device is billed for each minute it is ready.
+   */
+  billingStrategy?: 'subscription' | 'minute';
 
   createdBy?: string;
+
+  /**
+   * The idle timeout this device gets when its own setting is cleared (PUT
+   * idle-timeout with minutes null): the workspace setting when it is set, otherwise
+   * the platform default. Omitted when that is off or does not apply to this device.
+   */
+  idleTimeoutDefaultMinutes?: number;
+
+  /**
+   * The effective idle timeout: minutes without client activity after which the
+   * device is stopped automatically (state stopped, stopReason IDLE_TIMEOUT). It is
+   * the device's own setting when one exists, otherwise the workspace setting (PUT
+   * /devices/idle-timeout), otherwise the platform default; the last two apply to
+   * pay-as-you-go (minute-billed) devices that can be stopped. Omitted while no idle
+   * timer applies (explicitly turned off, or no workspace setting or default for
+   * this device). Change the device's own setting with PUT
+   * /devices/{deviceId}/idle-timeout.
+   */
+  idleTimeoutMinutes?: number;
+
+  /**
+   * Where idleTimeoutMinutes comes from: device = the device's own setting (also
+   * when it is off), workspace = the workspace setting (also when it is off),
+   * default = the platform default. The order is device, workspace, platform
+   * default. Omitted when no idle timer can apply.
+   */
+  idleTimeoutSource?: 'device' | 'workspace' | 'default';
+
+  /**
+   * When the device last had client activity (RFC 3339). Tracked only while the idle
+   * timer is on, to about one minute of precision; omitted otherwise.
+   */
+  lastActivityAt?: string;
 
   ownerId?: string;
 
   providerId?: string;
 
+  /**
+   * Why the device was last stopped. Present only while state is stopped; clients
+   * should use this value instead of parsing stateMessage.
+   */
+  stopReason?:
+    | 'STOP_REQUESTED'
+    | 'MINUTE_BALANCE_EXHAUSTED'
+    | 'RESOURCE_EXHAUSTED'
+    | 'SUBSCRIPTION_REQUIRED'
+    | 'PAYMENT_REQUIRED'
+    | 'DEVICE_OPERATION_FAILED'
+    | 'DEVICE_LEFT'
+    | 'IDLE_TIMEOUT';
+
+  /**
+   * When the stop reason was recorded (RFC 3339). Present only while state is
+   * stopped and a reason is recorded.
+   */
+  stopReasonAt?: string;
+
+  /**
+   * @deprecated Deprecated: mint a short-lived stream token with
+   * client.streamTokens.create (POST /v1/identity/stream-keys) instead.
+   */
   streamToken?: string;
 
   /**
    * @deprecated Deprecated: use ownerId/createdBy.
    */
   userId?: string;
+}
+
+export interface DeviceStateHistoryResponse {
+  devices: Array<DeviceStateHistoryResponse.Device> | null;
+
+  from: string;
+
+  to: string;
+
+  /**
+   * True when device or state-row limits omit results.
+   */
+  truncated: boolean;
+
+  /**
+   * A URL to the JSON Schema for this object.
+   */
+  $schema?: string;
+}
+
+export namespace DeviceStateHistoryResponse {
+  export interface Device {
+    availability: Device.Availability;
+
+    deviceId: string;
+
+    intervals: Array<Device.Interval> | null;
+  }
+
+  export namespace Device {
+    export interface Availability {
+      availableSeconds: number;
+
+      eligibleSeconds: number;
+
+      ratio: number | null;
+    }
+
+    export interface Interval {
+      from: string;
+
+      state: string;
+
+      to: string;
+    }
+  }
 }
 
 export interface DeviceSummaryResponse {
@@ -713,6 +1074,119 @@ export interface DeviceSummaryResponse {
    * A URL to the JSON Schema for this object.
    */
   $schema?: string;
+}
+
+export interface DeviceUpdateIdleTimeoutResponse {
+  id: string;
+
+  activeTaskId: string;
+
+  assignedAt: string | null;
+
+  createdAt: string;
+
+  name: string;
+
+  /**
+   * Operating system the device runs.
+   */
+  platform: 'android' | 'ios';
+
+  state: string;
+
+  stateMessage: string;
+
+  streamUrl: string;
+
+  taskCount: number;
+
+  terminatesAt: string | null;
+
+  type: string;
+
+  updatedAt: string;
+
+  /**
+   * A URL to the JSON Schema for this object.
+   */
+  $schema?: string;
+
+  /**
+   * How the device is billed: the mode resolved when the device was admitted (never
+   * auto). subscription: the device uses a slot from a subscription. minute: the
+   * device is billed for each minute it is ready.
+   */
+  billingStrategy?: 'subscription' | 'minute';
+
+  createdBy?: string;
+
+  /**
+   * The idle timeout this device gets when its own setting is cleared (PUT
+   * idle-timeout with minutes null): the workspace setting when it is set, otherwise
+   * the platform default. Omitted when that is off or does not apply to this device.
+   */
+  idleTimeoutDefaultMinutes?: number;
+
+  /**
+   * The effective idle timeout: minutes without client activity after which the
+   * device is stopped automatically (state stopped, stopReason IDLE_TIMEOUT). It is
+   * the device's own setting when one exists, otherwise the workspace setting (PUT
+   * /devices/idle-timeout), otherwise the platform default; the last two apply to
+   * pay-as-you-go (minute-billed) devices that can be stopped. Omitted while no idle
+   * timer applies (explicitly turned off, or no workspace setting or default for
+   * this device). Change the device's own setting with PUT
+   * /devices/{deviceId}/idle-timeout.
+   */
+  idleTimeoutMinutes?: number;
+
+  /**
+   * Where idleTimeoutMinutes comes from: device = the device's own setting (also
+   * when it is off), workspace = the workspace setting (also when it is off),
+   * default = the platform default. The order is device, workspace, platform
+   * default. Omitted when no idle timer can apply.
+   */
+  idleTimeoutSource?: 'device' | 'workspace' | 'default';
+
+  /**
+   * When the device last had client activity (RFC 3339). Tracked only while the idle
+   * timer is on, to about one minute of precision; omitted otherwise.
+   */
+  lastActivityAt?: string;
+
+  ownerId?: string;
+
+  providerId?: string;
+
+  /**
+   * Why the device was last stopped. Present only while state is stopped; clients
+   * should use this value instead of parsing stateMessage.
+   */
+  stopReason?:
+    | 'STOP_REQUESTED'
+    | 'MINUTE_BALANCE_EXHAUSTED'
+    | 'RESOURCE_EXHAUSTED'
+    | 'SUBSCRIPTION_REQUIRED'
+    | 'PAYMENT_REQUIRED'
+    | 'DEVICE_OPERATION_FAILED'
+    | 'DEVICE_LEFT'
+    | 'IDLE_TIMEOUT';
+
+  /**
+   * When the stop reason was recorded (RFC 3339). Present only while state is
+   * stopped and a reason is recorded.
+   */
+  stopReasonAt?: string;
+
+  /**
+   * @deprecated Deprecated: mint a short-lived stream token with
+   * client.streamTokens.create (POST /v1/identity/stream-keys) instead.
+   */
+  streamToken?: string;
+
+  /**
+   * @deprecated Deprecated: use ownerId/createdBy.
+   */
+  userId?: string;
 }
 
 export interface DeviceWaitReadyResponse {
@@ -750,14 +1224,76 @@ export interface DeviceWaitReadyResponse {
    */
   $schema?: string;
 
-  billingStrategy?: string;
+  /**
+   * How the device is billed: the mode resolved when the device was admitted (never
+   * auto). subscription: the device uses a slot from a subscription. minute: the
+   * device is billed for each minute it is ready.
+   */
+  billingStrategy?: 'subscription' | 'minute';
 
   createdBy?: string;
+
+  /**
+   * The idle timeout this device gets when its own setting is cleared (PUT
+   * idle-timeout with minutes null): the workspace setting when it is set, otherwise
+   * the platform default. Omitted when that is off or does not apply to this device.
+   */
+  idleTimeoutDefaultMinutes?: number;
+
+  /**
+   * The effective idle timeout: minutes without client activity after which the
+   * device is stopped automatically (state stopped, stopReason IDLE_TIMEOUT). It is
+   * the device's own setting when one exists, otherwise the workspace setting (PUT
+   * /devices/idle-timeout), otherwise the platform default; the last two apply to
+   * pay-as-you-go (minute-billed) devices that can be stopped. Omitted while no idle
+   * timer applies (explicitly turned off, or no workspace setting or default for
+   * this device). Change the device's own setting with PUT
+   * /devices/{deviceId}/idle-timeout.
+   */
+  idleTimeoutMinutes?: number;
+
+  /**
+   * Where idleTimeoutMinutes comes from: device = the device's own setting (also
+   * when it is off), workspace = the workspace setting (also when it is off),
+   * default = the platform default. The order is device, workspace, platform
+   * default. Omitted when no idle timer can apply.
+   */
+  idleTimeoutSource?: 'device' | 'workspace' | 'default';
+
+  /**
+   * When the device last had client activity (RFC 3339). Tracked only while the idle
+   * timer is on, to about one minute of precision; omitted otherwise.
+   */
+  lastActivityAt?: string;
 
   ownerId?: string;
 
   providerId?: string;
 
+  /**
+   * Why the device was last stopped. Present only while state is stopped; clients
+   * should use this value instead of parsing stateMessage.
+   */
+  stopReason?:
+    | 'STOP_REQUESTED'
+    | 'MINUTE_BALANCE_EXHAUSTED'
+    | 'RESOURCE_EXHAUSTED'
+    | 'SUBSCRIPTION_REQUIRED'
+    | 'PAYMENT_REQUIRED'
+    | 'DEVICE_OPERATION_FAILED'
+    | 'DEVICE_LEFT'
+    | 'IDLE_TIMEOUT';
+
+  /**
+   * When the stop reason was recorded (RFC 3339). Present only while state is
+   * stopped and a reason is recorded.
+   */
+  stopReasonAt?: string;
+
+  /**
+   * @deprecated Deprecated: mint a short-lived stream token with
+   * client.streamTokens.create (POST /v1/identity/stream-keys) instead.
+   */
   streamToken?: string;
 
   /**
@@ -799,10 +1335,11 @@ export interface DeviceCreateParams {
 
   /**
    * Query param: Optional device template, e.g. onboarding. The device gets the
-   * template's Android version and preinstalled apps and is ready in seconds when a
-   * prepared phone is available; otherwise it boots with the same setup. Country,
-   * name and proxy still come from this request. Cannot be combined with profileId,
-   * apps or androidVersion. Omit it to create from the request alone.
+   * template's Android version, preinstalled apps and, if the template sets one, its
+   * country, and is ready in seconds when a prepared phone is available; otherwise
+   * it boots with the same setup. Name and proxy still come from this request, and a
+   * country in the request body overrides the template's. Cannot be combined with
+   * profileId, apps or androidVersion. Omit it to create from the request alone.
    */
   template?: string;
 
@@ -864,6 +1401,8 @@ export interface DeviceCreateParams {
 
 export namespace DeviceCreateParams {
   export interface Proxy {
+    byo?: Proxy.Byo;
+
     connect?: Proxy.Connect;
 
     name?: string;
@@ -874,6 +1413,14 @@ export namespace DeviceCreateParams {
   }
 
   export namespace Proxy {
+    export interface Byo {
+      /**
+       * Id of a BYO proxy saved in your account (GET /proxies); its credentials are
+       * fetched server-side.
+       */
+      id: string;
+    }
+
     export interface Connect {
       /**
        * Existing Mobilerun Connect proxy id; its credentials are fetched server-side.
@@ -948,8 +1495,9 @@ export interface DeviceListParams {
 
   /**
    * Filter by current device state. Comma-separated (state=ready,stopped). Defaults
-   * to every state except terminated and unknown, so stopped and maintenance devices
-   * are listed; pass state=terminated or state=unknown to see those.
+   * to every state except terminated and unknown, so stopping, stopped and
+   * maintenance devices are listed; pass state=terminated or state=unknown to see
+   * those.
    */
   state?: Array<
     | 'creating'
@@ -960,6 +1508,7 @@ export interface DeviceListParams {
     | 'resetting'
     | 'terminated'
     | 'maintenance'
+    | 'stopping'
     | 'stopped'
     | 'unknown'
   > | null;
@@ -994,6 +1543,18 @@ export interface DeviceSetNameParams {
   name: string;
 }
 
+export interface DeviceStateHistoryParams {
+  /**
+   * Inclusive history window start.
+   */
+  from: string;
+
+  /**
+   * Exclusive history window end.
+   */
+  to: string;
+}
+
 export interface DeviceSummaryParams {
   state?: Array<
     | 'creating'
@@ -1004,6 +1565,7 @@ export interface DeviceSummaryParams {
     | 'resetting'
     | 'terminated'
     | 'maintenance'
+    | 'stopping'
     | 'stopped'
     | 'unknown'
   > | null;
@@ -1015,6 +1577,18 @@ export interface DeviceTerminateParams {
   terminateAt?: string;
 }
 
+export interface DeviceUpdateIdleTimeoutParams {
+  /**
+   * Minutes without client activity after which the device is stopped automatically:
+   * 5 to 240 sets a custom timeout, 0 turns the idle timer off for this device, null
+   * removes the device's own setting, so the workspace setting applies (PUT
+   * /devices/idle-timeout), and without one the platform default (if any). 1 to 4
+   * are rejected.
+   */
+  minutes: number | null;
+}
+
+Devices.IdleTimeout = IdleTimeout;
 Devices.Actions = Actions;
 Devices.Apps = Apps;
 Devices.Esim = Esim;
@@ -1047,15 +1621,26 @@ export declare namespace Devices {
     type DeviceFingerprintResponse as DeviceFingerprintResponse,
     type DeviceRetrieveCapabilitiesResponse as DeviceRetrieveCapabilitiesResponse,
     type DeviceSetNameResponse as DeviceSetNameResponse,
+    type DeviceStateHistoryResponse as DeviceStateHistoryResponse,
     type DeviceSummaryResponse as DeviceSummaryResponse,
+    type DeviceUpdateIdleTimeoutResponse as DeviceUpdateIdleTimeoutResponse,
     type DeviceWaitReadyResponse as DeviceWaitReadyResponse,
     type DeviceCreateParams as DeviceCreateParams,
     type DeviceListParams as DeviceListParams,
     type DeviceFingerprintParams as DeviceFingerprintParams,
     type DeviceResetParams as DeviceResetParams,
     type DeviceSetNameParams as DeviceSetNameParams,
+    type DeviceStateHistoryParams as DeviceStateHistoryParams,
     type DeviceSummaryParams as DeviceSummaryParams,
     type DeviceTerminateParams as DeviceTerminateParams,
+    type DeviceUpdateIdleTimeoutParams as DeviceUpdateIdleTimeoutParams,
+  };
+
+  export {
+    IdleTimeout as IdleTimeout,
+    type IdleTimeoutRetrieveResponse as IdleTimeoutRetrieveResponse,
+    type IdleTimeoutUpdateResponse as IdleTimeoutUpdateResponse,
+    type IdleTimeoutUpdateParams as IdleTimeoutUpdateParams,
   };
 
   export {
@@ -1139,10 +1724,14 @@ export declare namespace Devices {
     Screenshots as Screenshots,
     type ScreenshotListResponse as ScreenshotListResponse,
     type ScreenshotCaptureResponse as ScreenshotCaptureResponse,
+    type ScreenshotListAllResponse as ScreenshotListAllResponse,
+    type ScreenshotSaveResponse as ScreenshotSaveResponse,
     type ScreenshotListParams as ScreenshotListParams,
     type ScreenshotDeleteParams as ScreenshotDeleteParams,
     type ScreenshotCaptureParams as ScreenshotCaptureParams,
     type ScreenshotImageParams as ScreenshotImageParams,
+    type ScreenshotListAllParams as ScreenshotListAllParams,
+    type ScreenshotSaveParams as ScreenshotSaveParams,
   };
 
   export {
@@ -1196,12 +1785,14 @@ export declare namespace Devices {
   export {
     Recordings as Recordings,
     type RecordingListResponse as RecordingListResponse,
+    type RecordingListAllResponse as RecordingListAllResponse,
     type RecordingScreenshotsResponse as RecordingScreenshotsResponse,
     type RecordingStartResponse as RecordingStartResponse,
     type RecordingStatusResponse as RecordingStatusResponse,
     type RecordingStopResponse as RecordingStopResponse,
     type RecordingListParams as RecordingListParams,
     type RecordingDeleteParams as RecordingDeleteParams,
+    type RecordingListAllParams as RecordingListAllParams,
     type RecordingScreenshotsParams as RecordingScreenshotsParams,
     type RecordingStartParams as RecordingStartParams,
     type RecordingStatusParams as RecordingStatusParams,
