@@ -9,6 +9,8 @@ export class Actions extends APIResource {
   /**
    * Return the ordered list of actions attached to a flow, including any nested
    * child actions. Returns 404 if the flow does not exist.
+   *
+   * @deprecated
    */
   list(flowID: string, options?: RequestOptions): APIPromise<ActionListResponse> {
     return this._client.get(path`/flows/${flowID}/actions`, options);
@@ -23,6 +25,8 @@ export class Actions extends APIResource {
    * Supports an optional `Idempotency-Key` header (1-255 printable ASCII
    * characters). Replays with the same key and an identical body return the original
    * 201; a changed body under the same key returns 422 `idempotency_key_reused`.
+   *
+   * @deprecated
    */
   add(flowID: string, body: ActionAddParams, options?: RequestOptions): APIPromise<ActionAddResponse> {
     return this._client.post(path`/flows/${flowID}/actions`, { body, ...options });
@@ -31,6 +35,8 @@ export class Actions extends APIResource {
   /**
    * Remove a single action from a flow by its `flowActionId`. Returns 404 if the
    * flow or flow action does not exist.
+   *
+   * @deprecated
    */
   remove(
     flowActionID: string,
@@ -46,6 +52,8 @@ export class Actions extends APIResource {
    * required). Each action references an `actionId` and a unique `position`, and may
    * include nested `children`, a `nameOverride`, param `overrides`, and a
    * `continueOnError` flag. Returns 404 if the flow does not exist.
+   *
+   * @deprecated
    */
   replace(
     flowID: string,

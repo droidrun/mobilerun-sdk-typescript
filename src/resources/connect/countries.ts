@@ -86,6 +86,12 @@ export namespace CountryListResponse {
 
 export interface CountryListParams {
   /**
+   * Only list countries served by this traffic feature (tier). An unknown feature
+   * lists no countries.
+   */
+  feature?: string;
+
+  /**
    * Page number (1-based).
    */
   page?: number;
