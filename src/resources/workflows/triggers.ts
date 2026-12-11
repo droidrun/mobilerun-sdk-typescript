@@ -73,10 +73,12 @@ export class Triggers extends APIResource {
    * Invoke a custom trigger directly with an arbitrary JSON payload.
    *
    * Fan-out: a trigger may be referenced by multiple flows (workflows). Firing it
-   * enqueues one execution per enabled, non-deleted flow attached to this trigger,
-   * each receiving the same payload. The `enqueuedCount` in the response reports how
-   * many were enqueued (0 if no flows are attached, or if all matching flows are
-   * gated by a cooldown).
+   * enqueues executions only for enabled, non-deleted, non-blocked flows attached to
+   * this trigger, each receiving the same payload. Blocked routines are excluded
+   * before device fan-out and create no skipped run; the optional `blockedFlowCount`
+   * counts distinct routines excluded at admission, regardless of their device
+   * count. The `enqueuedCount` in the response reports how many were enqueued (0 if
+   * no flows are attached, or if all matching flows are gated by a cooldown).
    *
    * Payload validation:
    *
@@ -441,8 +443,8 @@ export interface TriggerFireResponse {
 
   /**
    * Number of flow executions enqueued. May be 0 if no flows are attached to this
-   * trigger, if all attached flows are currently in cooldown, or if every attached
-   * flow was deduplicated.
+   * trigger, if all attached flows are currently in cooldown, if every attached flow
+   * was blocked, or if every attached flow was deduplicated.
    */
   enqueuedCount: number;
 
@@ -451,6 +453,12 @@ export interface TriggerFireResponse {
    * when one is sent, otherwise generated).
    */
   invocationId: string;
+
+  /**
+   * Distinct routines excluded because they were blocked at admission. Present only
+   * when positive; counts routines, not devices.
+   */
+  blockedFlowCount?: number;
 }
 
 export interface TriggerCreateParams {
