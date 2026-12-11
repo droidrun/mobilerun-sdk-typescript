@@ -77,9 +77,10 @@ export class Apps extends APIResource {
    * including those 404/409 errors, carries `Idempotent-Replayed: true`. A same-key
    * request still in flight after a 5 s wait is a 409
    * `idempotency_request_in_progress` (retry after `Retry-After`). With Files
-   * enabled, every member requires measured sizeBytes (400 if missing). Returns
-   * canonical uploads; legacy mints return r2UploadUrls. Files identities persist
-   * across target failures so the same key can resume the same members.
+   * enabled, SHA and sizeBytes on every member select strict canonical uploads.
+   * Otherwise returns r2UploadUrls for plain Files PUTs. Confirmation measures size
+   * without digest verification. Files identities persist across target failures so
+   * the same key can resume the same members.
    *
    * @example
    * ```ts
@@ -853,6 +854,8 @@ export namespace AppCreateSignedUploadURLResponse {
        */
       purpose: string;
 
+      sha256: string | null;
+
       sizeBytes: number;
 
       source: 'user' | 'agent' | 'workflow' | 'system';
@@ -1275,7 +1278,7 @@ export namespace AppCreateSignedUploadURLParams {
     sha256?: string;
 
     /**
-     * Measured member bytes. Required (400) when Files storage is enabled.
+     * Declared member bytes. All members need SHA and size to select strict uploads.
      */
     sizeBytes?: number;
   }
