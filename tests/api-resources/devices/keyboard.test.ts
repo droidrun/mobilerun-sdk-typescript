@@ -67,9 +67,8 @@ describe('resource keyboard', () => {
       text: 'text',
       clear: true,
       completionMode: 'accepted',
-      errorRate: 0,
+      errorRate: -1,
       humanize: true,
-      stealth: true,
       wpm: 0,
       'X-Device-Display-ID': 0,
     });
