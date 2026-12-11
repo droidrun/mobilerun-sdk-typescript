@@ -1,5 +1,18 @@
 # Changelog
 
+## [6.6.0](https://github.com/droidrun/mobilerun-sdk-typescript/compare/v6.5.0...v6.6.0) (2026-12-11)
+
+
+### Features
+
+* **sdk:** devices state history ([5e376e0](https://github.com/droidrun/mobilerun-sdk-typescript/commit/5e376e041d7d83b5caa3bef38530c64ec453fc6f))
+
+
+### Chores
+
+* release 6.6.0 ([5f66be6](https://github.com/droidrun/mobilerun-sdk-typescript/commit/5f66be6f02681aeb5d83033fa513a06f3429b097))
+* **sdk:** regenerate from 4bfaf48 ([11cd1cb](https://github.com/droidrun/mobilerun-sdk-typescript/commit/11cd1cb9aededde7b980d65d847325df4a9d5435))
+
 ## [6.5.0](https://github.com/droidrun/mobilerun-sdk-typescript/compare/v6.4.0...v6.5.0) (2026-12-10)
 
 
