@@ -69,8 +69,13 @@ export class Proxies extends APIResource {
    * checked to work; its credentials and country stay the same, its exit IP changes.
    * Intended for callers that are about to depend on the proxy (e.g. while
    * provisioning a phone). After `rotated`, the gateway uses the new session within
-   * about 30 seconds. A `refused` or `unreachable` result is not an error: the
-   * response describes the proxy's state.
+   * about 30 seconds. For a proxy in a rotating (shared) pool, the check probes the
+   * exit the proxy shares with others: a refusal that a second probe confirms moves
+   * the proxy, and every proxy sharing that exit, to another exit and answers
+   * `rotated`; the next connection uses the new exit, and connections still open on
+   * the old one are closed. A dedicated proxy is only checked, never moved. A
+   * `refused` or `unreachable` result is not an error: the response describes the
+   * proxy's state.
    */
   ensureHealthy(id: string, options?: RequestOptions): APIPromise<ProxyEnsureHealthyResponse> {
     return this._client.post(path`/connect/proxies/${id}/ensure-healthy`, options);
@@ -98,6 +103,31 @@ export class Proxies extends APIResource {
    */
   ping(id: string, options?: RequestOptions): APIPromise<ProxyPingResponse> {
     return this._client.get(path`/connect/proxies/${id}/ping`, options);
+  }
+
+  /**
+   * Answers whether new connections through the proxy are allowed right now, by the
+   * same check the gateway applies to a SOCKS5 connection. A proxy that is not
+   * billed by prepaid traffic is always usable. The balance of a prepaid proxy is
+   * `TRAFFIC_EXHAUSTED` once it is known and used up (`usable: false`); while it
+   * cannot be read yet the proxy is reported usable with reason
+   * `BALANCE_UNAVAILABLE`, so callers can fail open.
+   */
+  quota(id: string, options?: RequestOptions): APIPromise<ProxyQuotaResponse> {
+    return this._client.get(path`/connect/proxies/${id}/quota`, options);
+  }
+
+  /**
+   * Moves the proxy to another exit of its pool, so its exit IP changes. It never
+   * lands on an exit the proxy used within the pool's rotation window. Credentials,
+   * country and type stay the same. Only proxies on a pool with a rotation limit can
+   * rotate (409 otherwise); rotations are counted per owner per pool over a rolling
+   * window, and past the limit the call answers 429 with Retry-After. `moved`: the
+   * proxy uses the new exit now. `acquiring`: the new exit is being set up and the
+   * proxy switches to it once it is ready, meanwhile it keeps its current exit.
+   */
+  rotate(id: string, options?: RequestOptions): APIPromise<ProxyRotateResponse> {
+    return this._client.post(path`/connect/proxies/${id}/rotate`, options);
   }
 }
 
@@ -148,6 +178,15 @@ export interface ProxyRetrieveResponse {
    * paid or when no payment was required.
    */
   paymentUrl?: string | null;
+
+  /**
+   * Human-readable explanation, present only while the proxy is waiting on something
+   * that failed and is being retried automatically — for example a `checking` proxy
+   * whose checkout could not be created yet. Omitted once the retry succeeds or the
+   * proxy moves on. Plain text meant for the customer: escape it before rendering
+   * (never insert it as HTML), and do not parse it.
+   */
+  statusReason?: string;
 }
 
 /**
@@ -189,6 +228,15 @@ export interface ProxyUpdateResponse {
   username: string;
 
   billingMode?: 'included' | 'standalone_paid';
+
+  /**
+   * Human-readable explanation, present only while the proxy is waiting on something
+   * that failed and is being retried automatically — for example a `checking` proxy
+   * whose checkout could not be created yet. Omitted once the retry succeeds or the
+   * proxy moves on. Plain text meant for the customer: escape it before rendering
+   * (never insert it as HTML), and do not parse it.
+   */
+  statusReason?: string;
 }
 
 /**
@@ -243,6 +291,15 @@ export namespace ProxyListResponse {
     username: string;
 
     billingMode?: 'included' | 'standalone_paid';
+
+    /**
+     * Human-readable explanation, present only while the proxy is waiting on something
+     * that failed and is being retried automatically — for example a `checking` proxy
+     * whose checkout could not be created yet. Omitted once the retry succeeds or the
+     * proxy moves on. Plain text meant for the customer: escape it before rendering
+     * (never insert it as HTML), and do not parse it.
+     */
+    statusReason?: string;
   }
 
   /**
@@ -328,6 +385,15 @@ export interface ProxyBuyResponse {
    * paid or when no payment was required.
    */
   paymentUrl?: string | null;
+
+  /**
+   * Human-readable explanation, present only while the proxy is waiting on something
+   * that failed and is being retried automatically — for example a `checking` proxy
+   * whose checkout could not be created yet. Omitted once the retry succeeds or the
+   * proxy moves on. Plain text meant for the customer: escape it before rendering
+   * (never insert it as HTML), and do not parse it.
+   */
+  statusReason?: string;
 }
 
 export interface ProxyCheckoutResponse {
@@ -565,6 +631,96 @@ export namespace ProxyPingResponse {
   }
 }
 
+/**
+ * Whether a proxy can take new connections, and why not.
+ */
+export interface ProxyQuotaResponse {
+  /**
+   * `TRAFFIC_EXHAUSTED`: the prepaid traffic is used up (`usable` is false).
+   * `BALANCE_UNAVAILABLE`: the balance cannot be read yet; the proxy is reported
+   * usable. `null`: nothing to report.
+   */
+  reason: 'TRAFFIC_EXHAUSTED' | 'BALANCE_UNAVAILABLE' | null;
+
+  /**
+   * False only when the prepaid traffic balance is known to be used up.
+   */
+  usable: boolean;
+}
+
+/**
+ * The outcome of a rotate.
+ */
+export interface ProxyRotateResponse {
+  /**
+   * `moved`: the proxy uses the new exit now. `acquiring`: the new exit is being set
+   * up; the proxy keeps its current exit until it is ready.
+   */
+  outcome: 'moved' | 'acquiring';
+
+  /**
+   * A provisioned proxy without its credentials.
+   */
+  proxy: ProxyRotateResponse.Proxy;
+
+  /**
+   * Rotations the owner has left in this pool within the current window.
+   */
+  rotationsLeft: number;
+}
+
+export namespace ProxyRotateResponse {
+  /**
+   * A provisioned proxy without its credentials.
+   */
+  export interface Proxy {
+    id: string;
+
+    /**
+     * ISO 3166-1 alpha-2 country code (lowercase).
+     */
+    country: string;
+
+    createdAt: string;
+
+    host: string;
+
+    /**
+     * Display name for the proxy. Set it on create or change it with PATCH; when no
+     * name has been set, a label generated from the proxy's country, type, and id is
+     * returned instead — so this is never empty.
+     */
+    name: string;
+
+    port: number;
+
+    /**
+     * Lifecycle of a proxy. A freshly created proxy is `checking` while its billing
+     * identity is being resolved — clients should poll until a `paymentUrl` or a later
+     * status appears — then `provisioning` — or `pending_payment` until the customer
+     * completes checkout — and becomes `active` once its upstream is assigned.
+     * `cancelling` retains full access through the paid period; when the subscription
+     * expires the proxy is `ended`. `error` marks a failed provisioning attempt.
+     */
+    status: 'checking' | 'pending_payment' | 'provisioning' | 'active' | 'cancelling' | 'ended' | 'error';
+
+    type: 'dedicated_residential' | 'residential' | 'mobile';
+
+    username: string;
+
+    billingMode?: 'included' | 'standalone_paid';
+
+    /**
+     * Human-readable explanation, present only while the proxy is waiting on something
+     * that failed and is being retried automatically — for example a `checking` proxy
+     * whose checkout could not be created yet. Omitted once the retry succeeds or the
+     * proxy moves on. Plain text meant for the customer: escape it before rendering
+     * (never insert it as HTML), and do not parse it.
+     */
+    statusReason?: string;
+  }
+}
+
 export interface ProxyUpdateParams {
   /**
    * New display name, up to 64 characters excluding surrounding whitespace, and
@@ -605,6 +761,12 @@ export interface ProxyBuyParams {
   country: string;
 
   type: 'dedicated_residential' | 'residential' | 'mobile';
+
+  /**
+   * The traffic feature (tier) to serve and bill this proxy with. Omit to use the
+   * best tier the account has balance on.
+   */
+  feature?: string;
 
   /**
    * Display name for the proxy, up to 64 characters excluding surrounding
@@ -753,6 +915,8 @@ export declare namespace Proxies {
     type ProxyEnsureHealthyResponse as ProxyEnsureHealthyResponse,
     type ProxyListConnectionsResponse as ProxyListConnectionsResponse,
     type ProxyPingResponse as ProxyPingResponse,
+    type ProxyQuotaResponse as ProxyQuotaResponse,
+    type ProxyRotateResponse as ProxyRotateResponse,
     type ProxyUpdateParams as ProxyUpdateParams,
     type ProxyListParams as ProxyListParams,
     type ProxyBuyParams as ProxyBuyParams,
