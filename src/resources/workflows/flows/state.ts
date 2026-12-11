@@ -9,6 +9,8 @@ export class State extends APIResource {
   /**
    * List the keys a routine has saved with `state.save`, with the metadata of each
    * key's newest version.
+   *
+   * @deprecated
    */
   list(flowID: string, options?: RequestOptions): APIPromise<StateListResponse> {
     return this._client.get(path`/flows/${flowID}/state`, options);
@@ -17,6 +19,8 @@ export class State extends APIResource {
   /**
    * Delete every version of one state key. The next `state.load` of the key reports
    * `found: false`. Deleting an unknown key succeeds.
+   *
+   * @deprecated
    */
   delete(key: string, params: StateDeleteParams, options?: RequestOptions): APIPromise<StateDeleteResponse> {
     const { flowId } = params;
@@ -26,6 +30,8 @@ export class State extends APIResource {
   /**
    * Return the retained versions of one state key, newest first, including each
    * saved value. An unknown key returns an empty list.
+   *
+   * @deprecated
    */
   listVersions(
     key: string,
