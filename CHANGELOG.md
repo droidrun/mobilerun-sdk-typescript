@@ -1,5 +1,17 @@
 # Changelog
 
+## [6.7.0](https://github.com/droidrun/mobilerun-sdk-typescript/compare/v6.6.0...v6.7.0) (2026-12-11)
+
+
+### Features
+
+* **sdk:** proxy quota and rotate ([da74cfd](https://github.com/droidrun/mobilerun-sdk-typescript/commit/da74cfd6f5a0abd3e4a7283dc4676e49603d0edd))
+
+
+### Chores
+
+* **contract:** sync openapi.json ([70bcc8d](https://github.com/droidrun/mobilerun-sdk-typescript/commit/70bcc8d7f1f0f7f364046d20f5cccb9043979eaf))
+
 ## [6.6.0](https://github.com/droidrun/mobilerun-sdk-typescript/compare/v6.5.0...v6.6.0) (2026-12-11)
 
 
