@@ -177,6 +177,8 @@ export namespace ScreenshotListResponse {
        */
       purpose: string;
 
+      sha256: string | null;
+
       sizeBytes: number;
 
       source: 'user' | 'agent' | 'workflow' | 'system';
@@ -271,6 +273,8 @@ export namespace ScreenshotListAllResponse {
        */
       purpose: string;
 
+      sha256: string | null;
+
       sizeBytes: number;
 
       source: 'user' | 'agent' | 'workflow' | 'system';
@@ -322,6 +326,8 @@ export interface ScreenshotSaveResponse {
    * Purpose name, see the purposes list.
    */
   purpose: string;
+
+  sha256: string | null;
 
   sizeBytes: number;
 

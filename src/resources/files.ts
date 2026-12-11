@@ -91,6 +91,8 @@ export namespace FileRetrieveResponse {
      */
     purpose: string;
 
+    sha256: string | null;
+
     sizeBytes: number;
 
     source: 'user' | 'agent' | 'workflow' | 'system';
@@ -153,6 +155,8 @@ export namespace FileListResponse {
        * Purpose name, see the purposes list.
        */
       purpose: string;
+
+      sha256: string | null;
 
       sizeBytes: number;
 
@@ -227,6 +231,7 @@ export interface FileListParams {
     | 'device_recording_video'
     | 'device_recording_trajectory'
     | 'device_screenshot'
+    | 'agent_screenshot'
     | 'task_screenshot'
     | 'task_ui_state'
     | 'task_gif'

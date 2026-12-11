@@ -417,9 +417,10 @@ export class AppManager {
    * including those 404/409 errors, carries `Idempotent-Replayed: true`. A same-key
    * request still in flight after a 5 s wait is a 409
    * `idempotency_request_in_progress` (retry after `Retry-After`). With Files
-   * enabled, every member requires measured sizeBytes (400 if missing). Returns
-   * canonical uploads; legacy mints return r2UploadUrls. Files identities persist
-   * across target failures so the same key can resume the same members.
+   * enabled, SHA and sizeBytes on every member select strict canonical uploads.
+   * Otherwise returns r2UploadUrls for plain Files PUTs. Confirmation measures size
+   * without digest verification. Files identities persist across target failures so
+   * the same key can resume the same members.
    *
    * @example
    * ```ts

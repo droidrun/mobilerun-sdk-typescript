@@ -310,6 +310,8 @@ export namespace ExecutionRetrieveResponse {
          */
         purpose: string;
 
+        sha256: string | null;
+
         sizeBytes: number;
 
         source: 'user' | 'agent' | 'workflow' | 'system';
@@ -414,6 +416,8 @@ export namespace ExecutionRetrieveResponse {
          * Purpose name, see the purposes list.
          */
         purpose: string;
+
+        sha256: string | null;
 
         sizeBytes: number;
 
