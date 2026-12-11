@@ -417,9 +417,10 @@ export class AppManager {
    * including those 404/409 errors, carries `Idempotent-Replayed: true`. A same-key
    * request still in flight after a 5 s wait is a 409
    * `idempotency_request_in_progress` (retry after `Retry-After`). With Files
-   * enabled, every member requires measured sizeBytes (400 if missing). Returns
-   * canonical uploads; legacy mints return r2UploadUrls. Files identities persist
-   * across target failures so the same key can resume the same members.
+   * enabled, SHA and sizeBytes on every member select strict canonical uploads.
+   * Otherwise returns r2UploadUrls for plain Files PUTs. Confirmation measures size
+   * without digest verification. Files identities persist across target failures so
+   * the same key can resume the same members.
    *
    * @example
    * ```ts
@@ -5658,8 +5659,13 @@ export class ConnectProxy {
    * checked to work; its credentials and country stay the same, its exit IP changes.
    * Intended for callers that are about to depend on the proxy (e.g. while
    * provisioning a phone). After `rotated`, the gateway uses the new session within
-   * about 30 seconds. A `refused` or `unreachable` result is not an error: the
-   * response describes the proxy's state.
+   * about 30 seconds. For a proxy in a rotating (shared) pool, the check probes the
+   * exit the proxy shares with others: a refusal that a second probe confirms moves
+   * the proxy, and every proxy sharing that exit, to another exit and answers
+   * `rotated`; the next connection uses the new exit, and connections still open on
+   * the old one are closed. A dedicated proxy is only checked, never moved. A
+   * `refused` or `unreachable` result is not an error: the response describes the
+   * proxy's state.
    */
   ensureHealthy(options?: RequestOptions): APIPromise<ConnectProxiesAPI.ProxyEnsureHealthyResponse> {
     const result = this.api.connect.proxies.ensureHealthy(

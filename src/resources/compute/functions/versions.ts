@@ -163,6 +163,8 @@ export namespace VersionCreateResponse {
        */
       purpose: string;
 
+      sha256: string | null;
+
       sizeBytes: number;
 
       source: 'user' | 'agent' | 'workflow' | 'system';
@@ -376,6 +378,8 @@ export namespace VersionRetrieveResponse {
        * Purpose name, see the purposes list.
        */
       purpose: string;
+
+      sha256: string | null;
 
       sizeBytes: number;
 
@@ -597,6 +601,8 @@ export namespace VersionListResponse {
          * Purpose name, see the purposes list.
          */
         purpose: string;
+
+        sha256: string | null;
 
         sizeBytes: number;
 
