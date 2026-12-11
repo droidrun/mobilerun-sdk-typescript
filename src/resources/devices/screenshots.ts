@@ -64,6 +64,44 @@ export class Screenshots extends APIResource {
       headers: buildHeaders([{ Accept: '*/*' }, options?.headers]),
     });
   }
+
+  /**
+   * Saved screenshots across all devices, newest first, including files whose device
+   * has been removed. Pass nextCursor as cursor to retrieve the next page.
+   */
+  listAll(
+    query: ScreenshotListAllParams | null | undefined = {},
+    options?: RequestOptions,
+  ): APIPromise<ScreenshotListAllResponse> {
+    return this._client.get('/devices/screenshots', { query, ...options });
+  }
+
+  /**
+   * Captures a PNG and returns a confirmed File. Idempotency-Key is required. Size
+   * and retention limits are enforced by the files service. Deleting a recording
+   * also deletes its saved screenshots. A retry returns the same File. If an
+   * unuploaded capture has changed, use a new key to save the new screen.
+   */
+  save(
+    deviceID: string,
+    params: ScreenshotSaveParams | null | undefined = {},
+    options?: RequestOptions,
+  ): APIPromise<ScreenshotSaveResponse> {
+    const { hideOverlay, 'X-Device-Display-ID': xDeviceDisplayID, ...body } = params ?? {};
+    return this._client.post(path`/devices/${deviceID}/screenshots/save`, {
+      query: { hideOverlay },
+      body,
+      ...options,
+      headers: buildHeaders([
+        {
+          ...(xDeviceDisplayID?.toString() != null ?
+            { 'X-Device-Display-ID': xDeviceDisplayID?.toString() }
+          : undefined),
+        },
+        options?.headers,
+      ]),
+    });
+  }
 }
 
 export interface ScreenshotListResponse {
@@ -85,15 +123,222 @@ export namespace ScreenshotListResponse {
 
     deviceId: string;
 
+    /**
+     * @deprecated Deprecated: file.expiresAt.
+     */
     expiresAt: string;
+
+    file: Item.File | null;
 
     recordingId: string | null;
 
+    /**
+     * @deprecated Deprecated: file.sizeBytes.
+     */
     sizeBytes: number;
+
+    /**
+     * @deprecated Deprecated: use file.id.
+     */
+    fileId?: string;
+  }
+
+  export namespace Item {
+    export interface File {
+      id: string;
+
+      attachedTo: File.AttachedTo | null;
+
+      billed: boolean;
+
+      createdAt: string;
+
+      createdBy: string | null;
+
+      /**
+       * Whether the owner may delete this File through DELETE /files/{id}
+       */
+      deletable: boolean;
+
+      deletedAt: string | null;
+
+      deleteReason: 'expired' | 'user' | 'resource' | 'abandoned' | null;
+
+      expiresAt: string | null;
+
+      filename: string;
+
+      md5: string | null;
+
+      mimeType: string;
+
+      /**
+       * Purpose name, see the purposes list.
+       */
+      purpose: string;
+
+      sizeBytes: number;
+
+      source: 'user' | 'agent' | 'workflow' | 'system';
+
+      status: 'pending' | 'ready' | 'deleting' | 'deleted';
+
+      url: string;
+    }
+
+    export namespace File {
+      export interface AttachedTo {
+        id: string;
+
+        type: string;
+      }
+    }
   }
 }
 
 export type ScreenshotCaptureResponse = string;
+
+export interface ScreenshotListAllResponse {
+  items: Array<ScreenshotListAllResponse.Item> | null;
+
+  nextCursor: string;
+
+  /**
+   * A URL to the JSON Schema for this object.
+   */
+  $schema?: string;
+}
+
+export namespace ScreenshotListAllResponse {
+  export interface Item {
+    id: string;
+
+    capturedAt: string;
+
+    deviceId: string;
+
+    /**
+     * @deprecated Deprecated: file.expiresAt.
+     */
+    expiresAt: string;
+
+    file: Item.File | null;
+
+    recordingId: string | null;
+
+    /**
+     * @deprecated Deprecated: file.sizeBytes.
+     */
+    sizeBytes: number;
+
+    /**
+     * @deprecated Deprecated: use file.id.
+     */
+    fileId?: string;
+  }
+
+  export namespace Item {
+    export interface File {
+      id: string;
+
+      attachedTo: File.AttachedTo | null;
+
+      billed: boolean;
+
+      createdAt: string;
+
+      createdBy: string | null;
+
+      /**
+       * Whether the owner may delete this File through DELETE /files/{id}
+       */
+      deletable: boolean;
+
+      deletedAt: string | null;
+
+      deleteReason: 'expired' | 'user' | 'resource' | 'abandoned' | null;
+
+      expiresAt: string | null;
+
+      filename: string;
+
+      md5: string | null;
+
+      mimeType: string;
+
+      /**
+       * Purpose name, see the purposes list.
+       */
+      purpose: string;
+
+      sizeBytes: number;
+
+      source: 'user' | 'agent' | 'workflow' | 'system';
+
+      status: 'pending' | 'ready' | 'deleting' | 'deleted';
+
+      url: string;
+    }
+
+    export namespace File {
+      export interface AttachedTo {
+        id: string;
+
+        type: string;
+      }
+    }
+  }
+}
+
+export interface ScreenshotSaveResponse {
+  id: string;
+
+  attachedTo: ScreenshotSaveResponse.AttachedTo | null;
+
+  billed: boolean;
+
+  createdAt: string;
+
+  createdBy: string | null;
+
+  /**
+   * Whether the owner may delete this File through DELETE /files/{id}
+   */
+  deletable: boolean;
+
+  deletedAt: string | null;
+
+  deleteReason: 'expired' | 'user' | 'resource' | 'abandoned' | null;
+
+  expiresAt: string | null;
+
+  filename: string;
+
+  md5: string | null;
+
+  mimeType: string;
+
+  /**
+   * Purpose name, see the purposes list.
+   */
+  purpose: string;
+
+  sizeBytes: number;
+
+  source: 'user' | 'agent' | 'workflow' | 'system';
+
+  status: 'pending' | 'ready' | 'deleting' | 'deleted';
+
+  url: string;
+}
+
+export namespace ScreenshotSaveResponse {
+  export interface AttachedTo {
+    id: string;
+
+    type: string;
+  }
+}
 
 export interface ScreenshotListParams {
   cursor?: string;
@@ -128,13 +373,42 @@ export interface ScreenshotImageParams {
   deviceId: string;
 }
 
+export interface ScreenshotListAllParams {
+  cursor?: string;
+
+  deviceId?: string;
+
+  limit?: number;
+}
+
+export interface ScreenshotSaveParams {
+  /**
+   * Query param
+   */
+  hideOverlay?: boolean;
+
+  /**
+   * Body param: Active recording retention overrides this value.
+   */
+  retentionDays?: number;
+
+  /**
+   * Header param
+   */
+  'X-Device-Display-ID'?: number;
+}
+
 export declare namespace Screenshots {
   export {
     type ScreenshotListResponse as ScreenshotListResponse,
     type ScreenshotCaptureResponse as ScreenshotCaptureResponse,
+    type ScreenshotListAllResponse as ScreenshotListAllResponse,
+    type ScreenshotSaveResponse as ScreenshotSaveResponse,
     type ScreenshotListParams as ScreenshotListParams,
     type ScreenshotDeleteParams as ScreenshotDeleteParams,
     type ScreenshotCaptureParams as ScreenshotCaptureParams,
     type ScreenshotImageParams as ScreenshotImageParams,
+    type ScreenshotListAllParams as ScreenshotListAllParams,
+    type ScreenshotSaveParams as ScreenshotSaveParams,
   };
 }
