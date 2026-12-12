@@ -108,25 +108,22 @@ export interface KeyboardWriteParams {
   completionMode?: 'accepted' | 'committed';
 
   /**
-   * Body param: Per-character mistake rate for humanized typing. -1 uses server
-   * default.
+   * Body param: Per-character mistake-and-correct rate for humanized typing, as a
+   * fraction from 0 to 0.5. -1 uses the server default (0.02).
    */
   errorRate?: number;
 
   /**
    * Body param: Request human-like input where supported by the device. Defaults to
-   * false.
+   * false. Humanized typing applies to Android cloud devices for text up to 20
+   * characters; longer text, emoji and text typed while the keyboard is hidden are
+   * entered directly.
    */
   humanize?: boolean;
 
   /**
-   * @deprecated Body param: Deprecated: use humanize. Both names must agree when
-   * supplied together.
-   */
-  stealth?: boolean;
-
-  /**
-   * Body param: Words per minute for humanized typing. 0 uses the device default.
+   * Body param: Words per minute for humanized typing, 30–300. 0 uses the device
+   * default.
    */
   wpm?: number;
 
