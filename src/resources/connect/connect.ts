@@ -15,7 +15,9 @@ import {
   ProxyListParams,
   ProxyListResponse,
   ProxyPingResponse,
+  ProxyQuotaResponse,
   ProxyRetrieveResponse,
+  ProxyRotateResponse,
   ProxyUpdateParams,
   ProxyUpdateResponse,
 } from './proxies';
@@ -60,6 +62,8 @@ export declare namespace Connect {
     type ProxyEnsureHealthyResponse as ProxyEnsureHealthyResponse,
     type ProxyListConnectionsResponse as ProxyListConnectionsResponse,
     type ProxyPingResponse as ProxyPingResponse,
+    type ProxyQuotaResponse as ProxyQuotaResponse,
+    type ProxyRotateResponse as ProxyRotateResponse,
     type ProxyUpdateParams as ProxyUpdateParams,
     type ProxyListParams as ProxyListParams,
     type ProxyBuyParams as ProxyBuyParams,
