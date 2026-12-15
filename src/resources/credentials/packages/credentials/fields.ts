@@ -30,7 +30,17 @@ export class Fields extends APIResource {
    */
   update(
     fieldType:
-      'email' | 'username' | 'password' | 'api_token' | 'phone_number' | 'two_factor_secret' | 'backup_codes',
+      | 'email'
+      | 'username'
+      | 'password'
+      | 'api_token'
+      | 'phone_number'
+      | 'two_factor_secret'
+      | 'backup_codes'
+      | 'cc_number'
+      | 'cc_exp'
+      | 'cc_csc'
+      | 'cc_name',
     params: FieldUpdateParams,
     options?: RequestOptions,
   ): APIPromise<FieldUpdateResponse> {
@@ -47,7 +57,17 @@ export class Fields extends APIResource {
    */
   delete(
     fieldType:
-      'email' | 'username' | 'password' | 'api_token' | 'phone_number' | 'two_factor_secret' | 'backup_codes',
+      | 'email'
+      | 'username'
+      | 'password'
+      | 'api_token'
+      | 'phone_number'
+      | 'two_factor_secret'
+      | 'backup_codes'
+      | 'cc_number'
+      | 'cc_exp'
+      | 'cc_csc'
+      | 'cc_name',
     params: FieldDeleteParams,
     options?: RequestOptions,
   ): APIPromise<FieldDeleteResponse> {
@@ -69,6 +89,8 @@ export interface FieldCreateResponse {
 
 export namespace FieldCreateResponse {
   export interface Data {
+    id: string;
+
     createdBy: string | null;
 
     credentialName: string;
@@ -79,6 +101,9 @@ export namespace FieldCreateResponse {
 
     packageName: string;
 
+    /**
+     * @deprecated Opaque legacy pair reference; not a physical storage address.
+     */
     secretPath: string;
 
     /**
@@ -87,9 +112,11 @@ export namespace FieldCreateResponse {
      */
     userId: string | null;
 
-    link?: Data.Link;
+    label?: string;
 
-    source?: 'mobilerun' | 'onepassword';
+    link?: Data.UnionMember0 | Data.UnionMember1;
+
+    source?: 'mobilerun' | 'onepassword' | 'wallet';
   }
 
   export namespace Data {
@@ -101,13 +128,17 @@ export namespace FieldCreateResponse {
         | 'api_token'
         | 'phone_number'
         | 'two_factor_secret'
-        | 'backup_codes';
+        | 'backup_codes'
+        | 'cc_number'
+        | 'cc_exp'
+        | 'cc_csc'
+        | 'cc_name';
 
       value: string;
     }
 
-    export interface Link {
-      fieldMap: Array<Link.FieldMap>;
+    export interface UnionMember0 {
+      fieldMap: Array<UnionMember0.FieldMap>;
 
       itemId: string;
 
@@ -120,7 +151,7 @@ export namespace FieldCreateResponse {
       vaultName: string;
     }
 
-    export namespace Link {
+    export namespace UnionMember0 {
       export interface FieldMap {
         fieldId: string;
 
@@ -131,7 +162,40 @@ export namespace FieldCreateResponse {
           | 'api_token'
           | 'phone_number'
           | 'two_factor_secret'
-          | 'backup_codes';
+          | 'backup_codes'
+          | 'cc_number'
+          | 'cc_exp'
+          | 'cc_csc'
+          | 'cc_name';
+      }
+    }
+
+    export interface UnionMember1 {
+      cardId: string;
+
+      fieldMap: Array<UnionMember1.FieldMap>;
+
+      label: string;
+
+      provider: 'wallet';
+    }
+
+    export namespace UnionMember1 {
+      export interface FieldMap {
+        fieldId: string;
+
+        fieldType:
+          | 'email'
+          | 'username'
+          | 'password'
+          | 'api_token'
+          | 'phone_number'
+          | 'two_factor_secret'
+          | 'backup_codes'
+          | 'cc_number'
+          | 'cc_exp'
+          | 'cc_csc'
+          | 'cc_name';
       }
     }
   }
@@ -147,6 +211,8 @@ export interface FieldUpdateResponse {
 
 export namespace FieldUpdateResponse {
   export interface Data {
+    id: string;
+
     createdBy: string | null;
 
     credentialName: string;
@@ -157,6 +223,9 @@ export namespace FieldUpdateResponse {
 
     packageName: string;
 
+    /**
+     * @deprecated Opaque legacy pair reference; not a physical storage address.
+     */
     secretPath: string;
 
     /**
@@ -165,9 +234,11 @@ export namespace FieldUpdateResponse {
      */
     userId: string | null;
 
-    link?: Data.Link;
+    label?: string;
 
-    source?: 'mobilerun' | 'onepassword';
+    link?: Data.UnionMember0 | Data.UnionMember1;
+
+    source?: 'mobilerun' | 'onepassword' | 'wallet';
   }
 
   export namespace Data {
@@ -179,13 +250,17 @@ export namespace FieldUpdateResponse {
         | 'api_token'
         | 'phone_number'
         | 'two_factor_secret'
-        | 'backup_codes';
+        | 'backup_codes'
+        | 'cc_number'
+        | 'cc_exp'
+        | 'cc_csc'
+        | 'cc_name';
 
       value: string;
     }
 
-    export interface Link {
-      fieldMap: Array<Link.FieldMap>;
+    export interface UnionMember0 {
+      fieldMap: Array<UnionMember0.FieldMap>;
 
       itemId: string;
 
@@ -198,7 +273,7 @@ export namespace FieldUpdateResponse {
       vaultName: string;
     }
 
-    export namespace Link {
+    export namespace UnionMember0 {
       export interface FieldMap {
         fieldId: string;
 
@@ -209,22 +284,57 @@ export namespace FieldUpdateResponse {
           | 'api_token'
           | 'phone_number'
           | 'two_factor_secret'
-          | 'backup_codes';
+          | 'backup_codes'
+          | 'cc_number'
+          | 'cc_exp'
+          | 'cc_csc'
+          | 'cc_name';
+      }
+    }
+
+    export interface UnionMember1 {
+      cardId: string;
+
+      fieldMap: Array<UnionMember1.FieldMap>;
+
+      label: string;
+
+      provider: 'wallet';
+    }
+
+    export namespace UnionMember1 {
+      export interface FieldMap {
+        fieldId: string;
+
+        fieldType:
+          | 'email'
+          | 'username'
+          | 'password'
+          | 'api_token'
+          | 'phone_number'
+          | 'two_factor_secret'
+          | 'backup_codes'
+          | 'cc_number'
+          | 'cc_exp'
+          | 'cc_csc'
+          | 'cc_name';
       }
     }
   }
 }
 
 export interface FieldDeleteResponse {
-  data: FieldDeleteResponse.Data;
-
   message: string;
 
   success: true;
+
+  data?: FieldDeleteResponse.Data;
 }
 
 export namespace FieldDeleteResponse {
   export interface Data {
+    id: string;
+
     createdBy: string | null;
 
     credentialName: string;
@@ -235,6 +345,9 @@ export namespace FieldDeleteResponse {
 
     packageName: string;
 
+    /**
+     * @deprecated Opaque legacy pair reference; not a physical storage address.
+     */
     secretPath: string;
 
     /**
@@ -243,9 +356,11 @@ export namespace FieldDeleteResponse {
      */
     userId: string | null;
 
-    link?: Data.Link;
+    label?: string;
 
-    source?: 'mobilerun' | 'onepassword';
+    link?: Data.UnionMember0 | Data.UnionMember1;
+
+    source?: 'mobilerun' | 'onepassword' | 'wallet';
   }
 
   export namespace Data {
@@ -257,13 +372,17 @@ export namespace FieldDeleteResponse {
         | 'api_token'
         | 'phone_number'
         | 'two_factor_secret'
-        | 'backup_codes';
+        | 'backup_codes'
+        | 'cc_number'
+        | 'cc_exp'
+        | 'cc_csc'
+        | 'cc_name';
 
       value: string;
     }
 
-    export interface Link {
-      fieldMap: Array<Link.FieldMap>;
+    export interface UnionMember0 {
+      fieldMap: Array<UnionMember0.FieldMap>;
 
       itemId: string;
 
@@ -276,7 +395,7 @@ export namespace FieldDeleteResponse {
       vaultName: string;
     }
 
-    export namespace Link {
+    export namespace UnionMember0 {
       export interface FieldMap {
         fieldId: string;
 
@@ -287,7 +406,40 @@ export namespace FieldDeleteResponse {
           | 'api_token'
           | 'phone_number'
           | 'two_factor_secret'
-          | 'backup_codes';
+          | 'backup_codes'
+          | 'cc_number'
+          | 'cc_exp'
+          | 'cc_csc'
+          | 'cc_name';
+      }
+    }
+
+    export interface UnionMember1 {
+      cardId: string;
+
+      fieldMap: Array<UnionMember1.FieldMap>;
+
+      label: string;
+
+      provider: 'wallet';
+    }
+
+    export namespace UnionMember1 {
+      export interface FieldMap {
+        fieldId: string;
+
+        fieldType:
+          | 'email'
+          | 'username'
+          | 'password'
+          | 'api_token'
+          | 'phone_number'
+          | 'two_factor_secret'
+          | 'backup_codes'
+          | 'cc_number'
+          | 'cc_exp'
+          | 'cc_csc'
+          | 'cc_name';
       }
     }
   }
@@ -303,7 +455,17 @@ export interface FieldCreateParams {
    * Body param
    */
   fieldType:
-    'email' | 'username' | 'password' | 'api_token' | 'phone_number' | 'two_factor_secret' | 'backup_codes';
+    | 'email'
+    | 'username'
+    | 'password'
+    | 'api_token'
+    | 'phone_number'
+    | 'two_factor_secret'
+    | 'backup_codes'
+    | 'cc_number'
+    | 'cc_exp'
+    | 'cc_csc'
+    | 'cc_name';
 
   /**
    * Body param
