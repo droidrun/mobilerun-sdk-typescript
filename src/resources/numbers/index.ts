@@ -2,7 +2,9 @@
 
 export {
   Messages,
+  type MessageDeletion,
   type MessageListResponse,
+  type MessageDeleteResponse,
   type MessageSendResponse,
   type MessageListParams,
   type MessageSendParams,
