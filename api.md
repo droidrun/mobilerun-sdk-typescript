@@ -477,18 +477,6 @@ Methods:
 - <code title="post /devices/{deviceId}/number">client.devices.number.<a href="./src/resources/devices/number.ts">bind</a>(deviceID, { ...params }) -> NumberBindResponse</code>
 - <code title="delete /devices/{deviceId}/number">client.devices.number.<a href="./src/resources/devices/number.ts">unbind</a>(deviceID, { ...params }) -> NumberUnbindResponse</code>
 
-## NumberBindings
-
-Types:
-
-- <code><a href="./src/resources/devices/number-bindings.ts">NumberBindingListResponse</a></code>
-- <code><a href="./src/resources/devices/number-bindings.ts">NumberBindingListCandidatesResponse</a></code>
-
-Methods:
-
-- <code title="get /devices/number-bindings">client.devices.numberBindings.<a href="./src/resources/devices/number-bindings.ts">list</a>() -> NumberBindingListResponse</code>
-- <code title="get /devices/number-bindings/candidates">client.devices.numberBindings.<a href="./src/resources/devices/number-bindings.ts">listCandidates</a>() -> NumberBindingListCandidatesResponse</code>
-
 # StreamTokens
 
 Types:
