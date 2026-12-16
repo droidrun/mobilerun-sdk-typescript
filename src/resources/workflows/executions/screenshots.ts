@@ -11,6 +11,8 @@ export class Screenshots extends APIResource {
    * Redirects (302) to a freshly signed, time-limited image URL for a screenshot
    * captured during this execution. Owner-gated: 404 if the execution or the
    * screenshot does not belong to the caller.
+   *
+   * @deprecated
    */
   retrieve(
     screenshotID: string,
