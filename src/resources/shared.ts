@@ -72,6 +72,11 @@ export interface DeviceSpec {
 
   proxy?: DeviceSpec.Proxy;
 
+  /**
+   * Hardware region; omitted selects the default.
+   */
+  region?: string;
+
   timezone?: string;
 }
 

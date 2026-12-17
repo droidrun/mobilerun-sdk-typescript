@@ -62,6 +62,7 @@ describe('resource devices', () => {
           pageSize: 0,
           platform: 'android',
           providerId: 'providerId',
+          region: 'region',
           search: 'search',
           state: ['creating'],
           type: 'android_cloud_phone',

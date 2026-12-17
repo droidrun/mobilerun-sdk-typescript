@@ -505,6 +505,11 @@ export interface DeviceCreateResponse {
   providerId?: string;
 
   /**
+   * Hardware region (GET /regions).
+   */
+  region?: string;
+
+  /**
    * Why the device was last stopped. Present only while state is stopped; clients
    * should use this value instead of parsing stateMessage.
    */
@@ -516,7 +521,10 @@ export interface DeviceCreateResponse {
     | 'PAYMENT_REQUIRED'
     | 'DEVICE_OPERATION_FAILED'
     | 'DEVICE_LEFT'
-    | 'IDLE_TIMEOUT';
+    | 'IDLE_TIMEOUT'
+    | 'PROXY_UNREACHABLE'
+    | 'PROXY_DENIED'
+    | 'CONNECT_PROXY_DATA_EXHAUSTED';
 
   /**
    * When the stop reason was recorded (RFC 3339). Present only while state is
@@ -618,6 +626,11 @@ export interface DeviceRetrieveResponse {
   providerId?: string;
 
   /**
+   * Hardware region (GET /regions).
+   */
+  region?: string;
+
+  /**
    * Why the device was last stopped. Present only while state is stopped; clients
    * should use this value instead of parsing stateMessage.
    */
@@ -629,7 +642,10 @@ export interface DeviceRetrieveResponse {
     | 'PAYMENT_REQUIRED'
     | 'DEVICE_OPERATION_FAILED'
     | 'DEVICE_LEFT'
-    | 'IDLE_TIMEOUT';
+    | 'IDLE_TIMEOUT'
+    | 'PROXY_UNREACHABLE'
+    | 'PROXY_DENIED'
+    | 'CONNECT_PROXY_DATA_EXHAUSTED';
 
   /**
    * When the stop reason was recorded (RFC 3339). Present only while state is
@@ -743,6 +759,11 @@ export namespace DeviceListResponse {
     providerId?: string;
 
     /**
+     * Hardware region (GET /regions).
+     */
+    region?: string;
+
+    /**
      * Why the device was last stopped. Present only while state is stopped; clients
      * should use this value instead of parsing stateMessage.
      */
@@ -754,7 +775,10 @@ export namespace DeviceListResponse {
       | 'PAYMENT_REQUIRED'
       | 'DEVICE_OPERATION_FAILED'
       | 'DEVICE_LEFT'
-      | 'IDLE_TIMEOUT';
+      | 'IDLE_TIMEOUT'
+      | 'PROXY_UNREACHABLE'
+      | 'PROXY_DENIED'
+      | 'CONNECT_PROXY_DATA_EXHAUSTED';
 
     /**
      * When the stop reason was recorded (RFC 3339). Present only while state is
@@ -979,6 +1003,11 @@ export interface DeviceSetNameResponse {
   providerId?: string;
 
   /**
+   * Hardware region (GET /regions).
+   */
+  region?: string;
+
+  /**
    * Why the device was last stopped. Present only while state is stopped; clients
    * should use this value instead of parsing stateMessage.
    */
@@ -990,7 +1019,10 @@ export interface DeviceSetNameResponse {
     | 'PAYMENT_REQUIRED'
     | 'DEVICE_OPERATION_FAILED'
     | 'DEVICE_LEFT'
-    | 'IDLE_TIMEOUT';
+    | 'IDLE_TIMEOUT'
+    | 'PROXY_UNREACHABLE'
+    | 'PROXY_DENIED'
+    | 'CONNECT_PROXY_DATA_EXHAUSTED';
 
   /**
    * When the stop reason was recorded (RFC 3339). Present only while state is
@@ -1151,6 +1183,11 @@ export interface DeviceUpdateIdleTimeoutResponse {
   providerId?: string;
 
   /**
+   * Hardware region (GET /regions).
+   */
+  region?: string;
+
+  /**
    * Why the device was last stopped. Present only while state is stopped; clients
    * should use this value instead of parsing stateMessage.
    */
@@ -1162,7 +1199,10 @@ export interface DeviceUpdateIdleTimeoutResponse {
     | 'PAYMENT_REQUIRED'
     | 'DEVICE_OPERATION_FAILED'
     | 'DEVICE_LEFT'
-    | 'IDLE_TIMEOUT';
+    | 'IDLE_TIMEOUT'
+    | 'PROXY_UNREACHABLE'
+    | 'PROXY_DENIED'
+    | 'CONNECT_PROXY_DATA_EXHAUSTED';
 
   /**
    * When the stop reason was recorded (RFC 3339). Present only while state is
@@ -1264,6 +1304,11 @@ export interface DeviceWaitReadyResponse {
   providerId?: string;
 
   /**
+   * Hardware region (GET /regions).
+   */
+  region?: string;
+
+  /**
    * Why the device was last stopped. Present only while state is stopped; clients
    * should use this value instead of parsing stateMessage.
    */
@@ -1275,7 +1320,10 @@ export interface DeviceWaitReadyResponse {
     | 'PAYMENT_REQUIRED'
     | 'DEVICE_OPERATION_FAILED'
     | 'DEVICE_LEFT'
-    | 'IDLE_TIMEOUT';
+    | 'IDLE_TIMEOUT'
+    | 'PROXY_UNREACHABLE'
+    | 'PROXY_DENIED'
+    | 'CONNECT_PROXY_DATA_EXHAUSTED';
 
   /**
    * When the stop reason was recorded (RFC 3339). Present only while state is
@@ -1387,6 +1435,11 @@ export interface DeviceCreateParams {
   proxy?: DeviceCreateParams.Proxy;
 
   /**
+   * Body param: Hardware region; omitted selects the default.
+   */
+  region?: string;
+
+  /**
    * Body param
    */
   timezone?: string;
@@ -1479,6 +1532,11 @@ export interface DeviceListParams {
   platform?: 'android' | 'ios';
 
   providerId?: string;
+
+  /**
+   * Filter by hardware region.
+   */
+  region?: string;
 
   /**
    * Case-insensitive search: matches devices whose name contains the term or whose

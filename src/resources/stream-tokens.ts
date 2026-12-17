@@ -28,6 +28,8 @@ export class StreamTokens extends APIResource {
 }
 
 export interface StreamTokenCreateResponse {
+  allowedOrigins: Array<string> | null;
+
   expiresAt: string;
 
   key: string;

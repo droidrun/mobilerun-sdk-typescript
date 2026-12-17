@@ -34,7 +34,8 @@ export class Apps extends APIResource {
   }
 
   /**
-   * Deletes an uploaded app by ID. Removes its files and metadata.
+   * Deletes your uploads for this app. Keeps available Store versions in your
+   * library. If you have no uploads, nothing changes.
    *
    * @example
    * ```ts
@@ -48,9 +49,10 @@ export class Apps extends APIResource {
   }
 
   /**
-   * Verifies the uploaded files and sets the app version status to available.
-   * Idempotent: replaying confirmation for an already-available version returns the
-   * same successful response without re-verifying the files.
+   * Verifies uploads before making the version available. For Android APKs, upload a
+   * standalone APK or a complete set. Missing splits return 400
+   * upload_missing_splits. Malformed or mismatched APKs return 400
+   * upload_invalid_apk. Replaying a successful confirmation skips verification.
    *
    * @example
    * ```ts
