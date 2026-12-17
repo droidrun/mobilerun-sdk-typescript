@@ -31,11 +31,17 @@ export class Packages extends APIResource {
   }
 
   /**
-   * Returns all credentials stored under the given `packageName`. Each credential
-   * includes its name, secret path, and the list of fields it holds.
+   * By default, returns all credentials in this package with native values. Filter
+   * by credentialName and optionally fieldType. Unknown names return an empty list.
+   * Linked credentials always have empty fields. Use values=false to list native
+   * fields without values.
    */
-  list(packageName: string, options?: RequestOptions): APIPromise<PackageListResponse> {
-    return this._client.get(path`/credentials/packages/${packageName}`, options);
+  list(
+    packageName: string,
+    query: PackageListParams | null | undefined = {},
+    options?: RequestOptions,
+  ): APIPromise<PackageListResponse> {
+    return this._client.get(path`/credentials/packages/${packageName}`, { query, ...options });
   }
 
   /**
@@ -109,7 +115,7 @@ export namespace PackageListResponse {
         | 'cc_csc'
         | 'cc_name';
 
-      value: string;
+      value?: string;
     }
 
     export interface UnionMember0 {
@@ -190,6 +196,31 @@ export interface PackageCreateParams {
   packageName: string;
 }
 
+export interface PackageListParams {
+  credentialName?: string;
+
+  /**
+   * Requires credentialName. Missing fields return [].
+   */
+  fieldType?:
+    | 'email'
+    | 'username'
+    | 'password'
+    | 'api_token'
+    | 'phone_number'
+    | 'two_factor_secret'
+    | 'backup_codes'
+    | 'cc_number'
+    | 'cc_exp'
+    | 'cc_csc'
+    | 'cc_name';
+
+  /**
+   * Set false to omit field values.
+   */
+  values?: 'true' | 'false';
+}
+
 Packages.Credentials = Credentials;
 Packages.Links = Links;
 
@@ -199,6 +230,7 @@ export declare namespace Packages {
     type PackageListResponse as PackageListResponse,
     type PackageListAllResponse as PackageListAllResponse,
     type PackageCreateParams as PackageCreateParams,
+    type PackageListParams as PackageListParams,
   };
 
   export {

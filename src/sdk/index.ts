@@ -28,7 +28,6 @@ import * as KioskAPI from '../resources/devices/kiosk';
 import * as LanguageAPI from '../resources/devices/language';
 import * as LocationAPI from '../resources/devices/location';
 import * as NumberAPI from '../resources/devices/number';
-import * as NumberBindingsAPI from '../resources/devices/number-bindings';
 import * as PackagesAPI from '../resources/devices/packages';
 import * as DevicesProfileAPI from '../resources/devices/profile';
 import * as ProxyAPI from '../resources/devices/proxy';
@@ -558,9 +557,14 @@ export class CredentialPackageManager {
     return new CredentialPackage(this.api, id);
   }
 
-  async get(id: string, options?: RequestOptions): Promise<CredentialPackage> {
+  async get(
+    id: string,
+    params?: CredentialsPackagesAPI.PackageListParams,
+    options?: RequestOptions,
+  ): Promise<CredentialPackage> {
     const info = await this.api.credentials.packages.list(
       id,
+      { ...params },
       boundOptions(options, [{ name: 'packageName', location: 'path', value: id }]),
     );
     const rows = info['data'] ?? [];
@@ -639,10 +643,14 @@ export class CredentialManager {
     return object;
   }
 
-  list(options?: RequestOptions): ObjectPager<Credential, CredentialsPackagesAPI.PackageListResponse> {
+  list(
+    params?: CredentialsPackagesAPI.PackageListParams,
+    options?: RequestOptions,
+  ): ObjectPager<Credential, CredentialsPackagesAPI.PackageListResponse> {
     return new ObjectPager(async () => {
       const response = await this.api.credentials.packages.list(
         this.packageName,
+        { ...params },
         boundOptions(options, [{ name: 'packageName', location: 'path', value: this.packageName }]),
       );
       return new PagedObjectPage(
@@ -658,8 +666,6 @@ export class CredentialManager {
 export type DeviceListPage = PagedObjectPage<Device, DevicesAPI.DeviceListResponse>;
 export class DeviceManager {
   readonly idleTimeout;
-
-  readonly numberBindings;
 
   constructor(readonly api: Raw) {
     configureObject(this);
@@ -689,19 +695,6 @@ export class DeviceManager {
         options?: RequestOptions,
       ): APIPromise<IdleTimeoutAPI.IdleTimeoutUpdateResponse> => {
         const result = this.api.devices.idleTimeout.update({ ...params }, options);
-        return result;
-      },
-    };
-    this.numberBindings = {
-      list: (options?: RequestOptions): APIPromise<NumberBindingsAPI.NumberBindingListResponse> => {
-        const result = this.api.devices.numberBindings.list(options);
-        return result;
-      },
-
-      listCandidates: (
-        options?: RequestOptions,
-      ): APIPromise<NumberBindingsAPI.NumberBindingListCandidatesResponse> => {
-        const result = this.api.devices.numberBindings.listCandidates(options);
         return result;
       },
     };
@@ -3221,9 +3214,13 @@ export class CredentialPackage {
     return objectSnapshot('CredentialPackage', this.id);
   }
 
-  refresh(options?: RequestOptions): APIPromise<CredentialsPackagesAPI.PackageListResponse> {
+  refresh(
+    params?: CredentialsPackagesAPI.PackageListParams,
+    options?: RequestOptions,
+  ): APIPromise<CredentialsPackagesAPI.PackageListResponse> {
     const result = this.api.credentials.packages.list(
       this.id,
+      { ...params },
       boundOptions(options, [{ name: 'packageName', location: 'path', value: this.id }]),
     );
     return result._thenUnwrap((info) => {

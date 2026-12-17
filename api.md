@@ -82,7 +82,7 @@ Types:
 Methods:
 
 - <code title="post /credentials/packages">client.credentials.packages.<a href="./src/resources/credentials/packages/packages.ts">create</a>({ ...params }) -> PackageCreateResponse</code>
-- <code title="get /credentials/packages/{packageName}">client.credentials.packages.<a href="./src/resources/credentials/packages/packages.ts">list</a>(packageName) -> PackageListResponse</code>
+- <code title="get /credentials/packages/{packageName}">client.credentials.packages.<a href="./src/resources/credentials/packages/packages.ts">list</a>(packageName, { ...params }) -> PackageListResponse</code>
 - <code title="get /credentials/packages">client.credentials.packages.<a href="./src/resources/credentials/packages/packages.ts">listAll</a>() -> PackageListAllResponse</code>
 
 ### Credentials
@@ -476,18 +476,6 @@ Methods:
 - <code title="get /devices/{deviceId}/number">client.devices.number.<a href="./src/resources/devices/number.ts">retrieve</a>(deviceID, { ...params }) -> NumberRetrieveResponse</code>
 - <code title="post /devices/{deviceId}/number">client.devices.number.<a href="./src/resources/devices/number.ts">bind</a>(deviceID, { ...params }) -> NumberBindResponse</code>
 - <code title="delete /devices/{deviceId}/number">client.devices.number.<a href="./src/resources/devices/number.ts">unbind</a>(deviceID, { ...params }) -> NumberUnbindResponse</code>
-
-## NumberBindings
-
-Types:
-
-- <code><a href="./src/resources/devices/number-bindings.ts">NumberBindingListResponse</a></code>
-- <code><a href="./src/resources/devices/number-bindings.ts">NumberBindingListCandidatesResponse</a></code>
-
-Methods:
-
-- <code title="get /devices/number-bindings">client.devices.numberBindings.<a href="./src/resources/devices/number-bindings.ts">list</a>() -> NumberBindingListResponse</code>
-- <code title="get /devices/number-bindings/candidates">client.devices.numberBindings.<a href="./src/resources/devices/number-bindings.ts">listCandidates</a>() -> NumberBindingListCandidatesResponse</code>
 
 # StreamTokens
 

@@ -38,6 +38,22 @@ describe('resource packages', () => {
   });
 
   // Mock server tests are disabled
+  test.skip('list: request options and params are passed correctly', async () => {
+    // ensure the request options are being passed correctly by passing an invalid HTTP method in order to cause an error
+    await expect(
+      client.credentials.packages.list(
+        'x',
+        {
+          credentialName: '26f1kl_-n-71',
+          fieldType: 'email',
+          values: 'true',
+        },
+        { path: '/_stainless_unknown_path' },
+      ),
+    ).rejects.toThrow(Mobilerun.NotFoundError);
+  });
+
+  // Mock server tests are disabled
   test.skip('listAll', async () => {
     const responsePromise = client.credentials.packages.listAll();
     const rawResponse = await responsePromise.asResponse();
