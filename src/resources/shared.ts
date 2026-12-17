@@ -72,11 +72,18 @@ export interface DeviceSpec {
 
   proxy?: DeviceSpec.Proxy;
 
+  /**
+   * Hardware region; omitted selects the default.
+   */
+  region?: string;
+
   timezone?: string;
 }
 
 export namespace DeviceSpec {
   export interface Proxy {
+    byo?: Proxy.Byo;
+
     connect?: Proxy.Connect;
 
     name?: string;
@@ -87,6 +94,14 @@ export namespace DeviceSpec {
   }
 
   export namespace Proxy {
+    export interface Byo {
+      /**
+       * Id of a BYO proxy saved in your account (GET /proxies); its credentials are
+       * fetched server-side.
+       */
+      id: string;
+    }
+
     export interface Connect {
       /**
        * Existing Mobilerun Connect proxy id; its credentials are fetched server-side.

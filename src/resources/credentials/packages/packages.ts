@@ -9,6 +9,8 @@ import {
   CredentialCreateResponse,
   CredentialDeleteParams,
   CredentialDeleteResponse,
+  CredentialUpdateParams,
+  CredentialUpdateResponse,
   Credentials,
 } from './credentials/credentials';
 import { APIPromise } from '../../../core/api-promise';
@@ -29,11 +31,17 @@ export class Packages extends APIResource {
   }
 
   /**
-   * Returns all credentials stored under the given `packageName`. Each credential
-   * includes its name, secret path, and the list of fields it holds.
+   * By default, returns all credentials in this package with native values. Filter
+   * by credentialName and optionally fieldType. Unknown names return an empty list.
+   * Linked credentials always have empty fields. Use values=false to list native
+   * fields without values.
    */
-  list(packageName: string, options?: RequestOptions): APIPromise<PackageListResponse> {
-    return this._client.get(path`/credentials/packages/${packageName}`, options);
+  list(
+    packageName: string,
+    query: PackageListParams | null | undefined = {},
+    options?: RequestOptions,
+  ): APIPromise<PackageListResponse> {
+    return this._client.get(path`/credentials/packages/${packageName}`, { query, ...options });
   }
 
   /**
@@ -48,10 +56,6 @@ export class Packages extends APIResource {
 
 export interface PackageCreateResponse {
   data: PackageCreateResponse.Data;
-
-  message: string;
-
-  success: true;
 }
 
 export namespace PackageCreateResponse {
@@ -66,6 +70,8 @@ export interface PackageListResponse {
 
 export namespace PackageListResponse {
   export interface Data {
+    id: string;
+
     createdBy: string | null;
 
     credentialName: string;
@@ -76,6 +82,9 @@ export namespace PackageListResponse {
 
     packageName: string;
 
+    /**
+     * @deprecated Opaque legacy pair reference; not a physical storage address.
+     */
     secretPath: string;
 
     /**
@@ -84,9 +93,11 @@ export namespace PackageListResponse {
      */
     userId: string | null;
 
-    link?: Data.Link;
+    label?: string;
 
-    source?: 'mobilerun' | 'onepassword';
+    link?: Data.UnionMember0 | Data.UnionMember1;
+
+    source?: 'mobilerun' | 'onepassword' | 'wallet';
   }
 
   export namespace Data {
@@ -98,13 +109,17 @@ export namespace PackageListResponse {
         | 'api_token'
         | 'phone_number'
         | 'two_factor_secret'
-        | 'backup_codes';
+        | 'backup_codes'
+        | 'cc_number'
+        | 'cc_exp'
+        | 'cc_csc'
+        | 'cc_name';
 
-      value: string;
+      value?: string;
     }
 
-    export interface Link {
-      fieldMap: Array<Link.FieldMap>;
+    export interface UnionMember0 {
+      fieldMap: Array<UnionMember0.FieldMap>;
 
       itemId: string;
 
@@ -117,7 +132,7 @@ export namespace PackageListResponse {
       vaultName: string;
     }
 
-    export namespace Link {
+    export namespace UnionMember0 {
       export interface FieldMap {
         fieldId: string;
 
@@ -128,7 +143,40 @@ export namespace PackageListResponse {
           | 'api_token'
           | 'phone_number'
           | 'two_factor_secret'
-          | 'backup_codes';
+          | 'backup_codes'
+          | 'cc_number'
+          | 'cc_exp'
+          | 'cc_csc'
+          | 'cc_name';
+      }
+    }
+
+    export interface UnionMember1 {
+      cardId: string;
+
+      fieldMap: Array<UnionMember1.FieldMap>;
+
+      label: string;
+
+      provider: 'wallet';
+    }
+
+    export namespace UnionMember1 {
+      export interface FieldMap {
+        fieldId: string;
+
+        fieldType:
+          | 'email'
+          | 'username'
+          | 'password'
+          | 'api_token'
+          | 'phone_number'
+          | 'two_factor_secret'
+          | 'backup_codes'
+          | 'cc_number'
+          | 'cc_exp'
+          | 'cc_csc'
+          | 'cc_name';
       }
     }
   }
@@ -148,6 +196,31 @@ export interface PackageCreateParams {
   packageName: string;
 }
 
+export interface PackageListParams {
+  credentialName?: string;
+
+  /**
+   * Requires credentialName. Missing fields return [].
+   */
+  fieldType?:
+    | 'email'
+    | 'username'
+    | 'password'
+    | 'api_token'
+    | 'phone_number'
+    | 'two_factor_secret'
+    | 'backup_codes'
+    | 'cc_number'
+    | 'cc_exp'
+    | 'cc_csc'
+    | 'cc_name';
+
+  /**
+   * Set false to omit field values.
+   */
+  values?: 'true' | 'false';
+}
+
 Packages.Credentials = Credentials;
 Packages.Links = Links;
 
@@ -157,13 +230,16 @@ export declare namespace Packages {
     type PackageListResponse as PackageListResponse,
     type PackageListAllResponse as PackageListAllResponse,
     type PackageCreateParams as PackageCreateParams,
+    type PackageListParams as PackageListParams,
   };
 
   export {
     Credentials as Credentials,
     type CredentialCreateResponse as CredentialCreateResponse,
+    type CredentialUpdateResponse as CredentialUpdateResponse,
     type CredentialDeleteResponse as CredentialDeleteResponse,
     type CredentialCreateParams as CredentialCreateParams,
+    type CredentialUpdateParams as CredentialUpdateParams,
     type CredentialDeleteParams as CredentialDeleteParams,
   };
 

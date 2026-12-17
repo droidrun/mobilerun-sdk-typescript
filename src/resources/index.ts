@@ -1,6 +1,7 @@
 // File generated from our OpenAPI spec by Stainless. See CONTRIBUTING.md for details.
 
 export * from './shared';
+export { AI } from './ai/ai';
 export {
   Agents,
   type AgentCreateResponse,
@@ -22,6 +23,7 @@ export {
   type AppCreateSignedUploadURLParams,
 } from './apps';
 export { Assistant } from './assistant/assistant';
+export { Compute } from './compute/compute';
 export { Connect } from './connect/connect';
 export {
   Credentials,
@@ -37,28 +39,28 @@ export {
   type DeviceFingerprintResponse,
   type DeviceRetrieveCapabilitiesResponse,
   type DeviceSetNameResponse,
+  type DeviceStateHistoryResponse,
   type DeviceSummaryResponse,
+  type DeviceUpdateIdleTimeoutResponse,
   type DeviceWaitReadyResponse,
   type DeviceCreateParams,
   type DeviceListParams,
   type DeviceFingerprintParams,
   type DeviceResetParams,
   type DeviceSetNameParams,
+  type DeviceStateHistoryParams,
   type DeviceSummaryParams,
   type DeviceTerminateParams,
+  type DeviceUpdateIdleTimeoutParams,
 } from './devices/devices';
 export {
   Files,
-  type FileUpdateResponse,
+  type FileRetrieveResponse,
   type FileListResponse,
-  type FileDeleteResponse,
-  type FileCancelPendingResponse,
-  type FileConfirmResponse,
-  type FileUploadURLResponse,
-  type FileUpdateParams,
+  type FileUsageResponse,
   type FileListParams,
-  type FileUploadURLParams,
 } from './files';
+export { Identity, type IdentityMeResponse } from './identity';
 export {
   Mailboxes,
   type MailboxCreateResponse,
@@ -77,6 +79,7 @@ export {
   type MailboxOtpParams,
   type MailboxRestartParams,
 } from './mailboxes/mailboxes';
+export { Marketplace } from './marketplace/marketplace';
 export {
   Messages,
   type MessageRetrieveResponse,
@@ -110,6 +113,45 @@ export {
   type ProxyListParams,
 } from './proxies';
 export {
+  RoutineFiles,
+  type RoutineFileListResponse,
+  type RoutineFileDeleteManyResponse,
+  type RoutineFileListFoldersResponse,
+  type RoutineFileListParams,
+  type RoutineFileDeleteManyParams,
+  type RoutineFileListFoldersParams,
+} from './routine-files';
+export {
+  Routines,
+  type RoutineCreateResponse,
+  type RoutineRetrieveResponse,
+  type RoutineUpdateResponse,
+  type RoutineListResponse,
+  type RoutineDeleteResponse,
+  type RoutineActivateResponse,
+  type RoutineCapacityResponse,
+  type RoutineCloneResponse,
+  type RoutineDryRunResponse,
+  type RoutineRunResponse,
+  type RoutineTemplateContextResponse,
+  type RoutineUnblockResponse,
+  type RoutineValidateResponse,
+  type RoutineVerifyResponse,
+  type RoutineCreateParams,
+  type RoutineUpdateParams,
+  type RoutineListParams,
+  type RoutineActivateParams,
+  type RoutineCapacityParams,
+  type RoutineCloneParams,
+  type RoutineDryRunParams,
+  type RoutineRunParams,
+  type RoutineTemplateContextParams,
+  type RoutineValidateParams,
+  type RoutineVerifyParams,
+} from './routines/routines';
+export { Store } from './store/store';
+export { StreamTokens, type StreamTokenCreateResponse, type StreamTokenCreateParams } from './stream-tokens';
+export {
   Tasks,
   type TaskRetrieveResponse,
   type TaskListResponse,
@@ -118,11 +160,13 @@ export {
   type TaskRunResponse,
   type TaskRunStreamedResponse,
   type TaskSendMessageResponse,
+  type TaskStatsResponse,
   type TaskStopResponse,
   type TaskListParams,
   type TaskRunParams,
   type TaskRunStreamedParams,
   type TaskSendMessageParams,
+  type TaskStatsParams,
 } from './tasks/tasks';
 export {
   Webhooks,

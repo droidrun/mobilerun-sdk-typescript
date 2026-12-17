@@ -119,6 +119,8 @@ export interface A11YNode {
 
   hint?: string;
 
+  isEditable?: boolean;
+
   isVisibleToUser?: boolean;
 }
 

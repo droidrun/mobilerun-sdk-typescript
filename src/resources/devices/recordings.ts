@@ -30,6 +30,18 @@ export class Recordings extends APIResource {
   }
 
   /**
+   * Recordings whose files are still stored across all devices, newest first,
+   * including files whose device has been removed. Expired recordings are excluded.
+   * Pass nextCursor as cursor to retrieve the next page.
+   */
+  listAll(
+    query: RecordingListAllParams | null | undefined = {},
+    options?: RequestOptions,
+  ): APIPromise<RecordingListAllResponse> {
+    return this._client.get('/devices/recordings', { query, ...options });
+  }
+
+  /**
    * Screenshots saved into the recording with
    * `GET /devices/{deviceId}/screenshot?save=true`, oldest first, each with a
    * presigned download URL.
@@ -162,6 +174,72 @@ export namespace RecordingListResponse {
   }
 }
 
+export interface RecordingListAllResponse {
+  items: Array<RecordingListAllResponse.Item> | null;
+
+  nextCursor: string;
+
+  /**
+   * A URL to the JSON Schema for this object.
+   */
+  $schema?: string;
+}
+
+export namespace RecordingListAllResponse {
+  export interface Item {
+    id: string;
+
+    actions: number;
+
+    deviceId: string;
+
+    display: Item.Display;
+
+    expiresAt: string;
+
+    name: string;
+
+    startedAt: string;
+
+    status: string;
+
+    types: Array<string> | null;
+
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    $schema?: string;
+
+    endedAt?: string;
+
+    error?: string;
+
+    video?: Item.Video;
+  }
+
+  export namespace Item {
+    export interface Display {
+      height: number;
+
+      rotation: number;
+
+      width: number;
+    }
+
+    export interface Video {
+      durationMs: number;
+
+      format: string;
+
+      sizeBytes: number;
+
+      limited?: boolean;
+
+      limitReason?: string;
+    }
+  }
+}
+
 export type RecordingScreenshotsResponse =
   Array<RecordingScreenshotsResponse.RecordingScreenshotsResponseItem>;
 
@@ -171,12 +249,76 @@ export namespace RecordingScreenshotsResponse {
 
     capturedAt: string;
 
+    file: RecordingScreenshotsResponseItem.File | null;
+
+    /**
+     * @deprecated Deprecated: file.sizeBytes.
+     */
     sizeBytes: number;
 
     /**
-     * Presigned download URL, valid for 15 minutes.
+     * Deprecated: presigned URL, valid for 15 minutes.
      */
     url: string;
+
+    /**
+     * @deprecated Deprecated: use file.id.
+     */
+    fileId?: string;
+  }
+
+  export namespace RecordingScreenshotsResponseItem {
+    export interface File {
+      id: string;
+
+      attachedTo: File.AttachedTo | null;
+
+      billed: boolean;
+
+      createdAt: string;
+
+      createdBy: string | null;
+
+      /**
+       * Whether the owner may delete this File through DELETE /files/{id}
+       */
+      deletable: boolean;
+
+      deletedAt: string | null;
+
+      deleteReason: 'expired' | 'user' | 'resource' | 'abandoned' | null;
+
+      expiresAt: string | null;
+
+      filename: string;
+
+      md5: string | null;
+
+      mimeType: string;
+
+      /**
+       * Purpose name, see the purposes list.
+       */
+      purpose: string;
+
+      sha256: string | null;
+
+      sizeBytes: number;
+
+      source: 'user' | 'agent' | 'workflow' | 'system';
+
+      status: 'pending' | 'ready' | 'deleting' | 'deleted';
+
+      url: string;
+    }
+
+    export namespace File {
+      export interface AttachedTo {
+        id: string;
+
+        type: string;
+      }
+    }
   }
 }
 
@@ -349,6 +491,18 @@ export interface RecordingDeleteParams {
   deviceId: string;
 }
 
+export interface RecordingListAllParams {
+  cursor?: string;
+
+  deviceId?: string;
+
+  limit?: number;
+
+  status?: string;
+
+  type?: string;
+}
+
 export interface RecordingScreenshotsParams {
   deviceId: string;
 }
@@ -394,12 +548,14 @@ export interface RecordingVideoParams {
 export declare namespace Recordings {
   export {
     type RecordingListResponse as RecordingListResponse,
+    type RecordingListAllResponse as RecordingListAllResponse,
     type RecordingScreenshotsResponse as RecordingScreenshotsResponse,
     type RecordingStartResponse as RecordingStartResponse,
     type RecordingStatusResponse as RecordingStatusResponse,
     type RecordingStopResponse as RecordingStopResponse,
     type RecordingListParams as RecordingListParams,
     type RecordingDeleteParams as RecordingDeleteParams,
+    type RecordingListAllParams as RecordingListAllParams,
     type RecordingScreenshotsParams as RecordingScreenshotsParams,
     type RecordingStartParams as RecordingStartParams,
     type RecordingStatusParams as RecordingStatusParams,
