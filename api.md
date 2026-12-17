@@ -82,7 +82,7 @@ Types:
 Methods:
 
 - <code title="post /credentials/packages">client.credentials.packages.<a href="./src/resources/credentials/packages/packages.ts">create</a>({ ...params }) -> PackageCreateResponse</code>
-- <code title="get /credentials/packages/{packageName}">client.credentials.packages.<a href="./src/resources/credentials/packages/packages.ts">list</a>(packageName) -> PackageListResponse</code>
+- <code title="get /credentials/packages/{packageName}">client.credentials.packages.<a href="./src/resources/credentials/packages/packages.ts">list</a>(packageName, { ...params }) -> PackageListResponse</code>
 - <code title="get /credentials/packages">client.credentials.packages.<a href="./src/resources/credentials/packages/packages.ts">listAll</a>() -> PackageListAllResponse</code>
 
 ### Credentials

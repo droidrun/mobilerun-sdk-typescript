@@ -557,9 +557,14 @@ export class CredentialPackageManager {
     return new CredentialPackage(this.api, id);
   }
 
-  async get(id: string, options?: RequestOptions): Promise<CredentialPackage> {
+  async get(
+    id: string,
+    params?: CredentialsPackagesAPI.PackageListParams,
+    options?: RequestOptions,
+  ): Promise<CredentialPackage> {
     const info = await this.api.credentials.packages.list(
       id,
+      { ...params },
       boundOptions(options, [{ name: 'packageName', location: 'path', value: id }]),
     );
     const rows = info['data'] ?? [];
@@ -638,10 +643,14 @@ export class CredentialManager {
     return object;
   }
 
-  list(options?: RequestOptions): ObjectPager<Credential, CredentialsPackagesAPI.PackageListResponse> {
+  list(
+    params?: CredentialsPackagesAPI.PackageListParams,
+    options?: RequestOptions,
+  ): ObjectPager<Credential, CredentialsPackagesAPI.PackageListResponse> {
     return new ObjectPager(async () => {
       const response = await this.api.credentials.packages.list(
         this.packageName,
+        { ...params },
         boundOptions(options, [{ name: 'packageName', location: 'path', value: this.packageName }]),
       );
       return new PagedObjectPage(
@@ -766,6 +775,7 @@ export class DeviceManager {
         pageSize: params?.['pageSize'],
         platform: params?.['platform'],
         providerId: params?.['providerId'],
+        region: params?.['region'],
         search: params?.['search'],
         state: params?.['state'],
         type: params?.['type'],
@@ -3108,7 +3118,8 @@ export class App {
   }
 
   /**
-   * Deletes an uploaded app by ID. Removes its files and metadata.
+   * Deletes your uploads for this app. Keeps available Store versions in your
+   * library. If you have no uploads, nothing changes.
    *
    * @example
    * ```ts
@@ -3205,9 +3216,13 @@ export class CredentialPackage {
     return objectSnapshot('CredentialPackage', this.id);
   }
 
-  refresh(options?: RequestOptions): APIPromise<CredentialsPackagesAPI.PackageListResponse> {
+  refresh(
+    params?: CredentialsPackagesAPI.PackageListParams,
+    options?: RequestOptions,
+  ): APIPromise<CredentialsPackagesAPI.PackageListResponse> {
     const result = this.api.credentials.packages.list(
       this.id,
+      { ...params },
       boundOptions(options, [{ name: 'packageName', location: 'path', value: this.id }]),
     );
     return result._thenUnwrap((info) => {
@@ -5695,9 +5710,9 @@ export class ConnectProxy {
    * Answers whether new connections through the proxy are allowed right now, by the
    * same check the gateway applies to a SOCKS5 connection. A proxy that is not
    * billed by prepaid traffic is always usable. The balance of a prepaid proxy is
-   * `TRAFFIC_EXHAUSTED` once it is known and used up (`usable: false`); while it
-   * cannot be read yet the proxy is reported usable with reason
-   * `BALANCE_UNAVAILABLE`, so callers can fail open.
+   * `TRAFFIC_EXHAUSTED` once it is known and used up (`usable: false`). When the
+   * balance cannot be read, the quota endpoint returns `usable: true` with
+   * `BALANCE_UNAVAILABLE`. The gateway may still refuse the connection.
    */
   quota(options?: RequestOptions): APIPromise<ConnectProxiesAPI.ProxyQuotaResponse> {
     const result = this.api.connect.proxies.quota(

@@ -15,6 +15,7 @@ import {
   PackageCreateParams,
   PackageCreateResponse,
   PackageListAllResponse,
+  PackageListParams,
   PackageListResponse,
   Packages,
 } from './packages/packages';
@@ -179,6 +180,7 @@ export declare namespace Credentials {
     type PackageListResponse as PackageListResponse,
     type PackageListAllResponse as PackageListAllResponse,
     type PackageCreateParams as PackageCreateParams,
+    type PackageListParams as PackageListParams,
   };
 
   export {
