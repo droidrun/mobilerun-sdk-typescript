@@ -9,6 +9,18 @@ const client = new Mobilerun({
 
 describe('resource credentials', () => {
   // Mock server tests are disabled
+  test.skip('retrieve', async () => {
+    const responsePromise = client.credentials.retrieve('182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e');
+    const rawResponse = await responsePromise.asResponse();
+    expect(rawResponse).toBeInstanceOf(Response);
+    const response = await responsePromise;
+    expect(response).not.toBeInstanceOf(Response);
+    const dataAndResponse = await responsePromise.withResponse();
+    expect(dataAndResponse.data).toBe(response);
+    expect(dataAndResponse.response).toBe(rawResponse);
+  });
+
+  // Mock server tests are disabled
   test.skip('list', async () => {
     const responsePromise = client.credentials.list();
     const rawResponse = await responsePromise.asResponse();
@@ -26,5 +38,28 @@ describe('resource credentials', () => {
     await expect(
       client.credentials.list({ page: 1, pageSize: 1 }, { path: '/_stainless_unknown_path' }),
     ).rejects.toThrow(Mobilerun.NotFoundError);
+  });
+
+  // Mock server tests are disabled
+  test.skip('retrieveField: only required params', async () => {
+    const responsePromise = client.credentials.retrieveField('email', {
+      credentialId: '182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e',
+      app: 'x',
+    });
+    const rawResponse = await responsePromise.asResponse();
+    expect(rawResponse).toBeInstanceOf(Response);
+    const response = await responsePromise;
+    expect(response).not.toBeInstanceOf(Response);
+    const dataAndResponse = await responsePromise.withResponse();
+    expect(dataAndResponse.data).toBe(response);
+    expect(dataAndResponse.response).toBe(rawResponse);
+  });
+
+  // Mock server tests are disabled
+  test.skip('retrieveField: required and optional params', async () => {
+    const response = await client.credentials.retrieveField('email', {
+      credentialId: '182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e',
+      app: 'x',
+    });
   });
 });
