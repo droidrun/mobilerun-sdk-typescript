@@ -7484,20 +7484,6 @@ export class RoutineRun {
   }
 
   /**
-   * Redirects (302) to a freshly signed, time-limited image URL for a screenshot
-   * captured during this execution. Owner-gated: 404 if the execution or the
-   * screenshot does not belong to the caller.
-   */
-  screenshot(screenshotID: string, options?: RequestOptions): APIPromise<void> {
-    const result = this.api.routines.runs.screenshot(
-      screenshotID,
-      { executionId: this.id },
-      boundOptions(options, [{ name: 'executionId', location: 'path', value: this.id }]),
-    );
-    return result;
-  }
-
-  /**
    * Stops the execution between steps and marks it cancelled. Idempotent-ish:
    * already-terminal executions return 409.
    */

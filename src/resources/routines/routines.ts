@@ -68,7 +68,6 @@ import {
   RunMetricsResponse,
   RunRetrieveParams,
   RunRetrieveResponse,
-  RunScreenshotParams,
   Runs,
 } from './runs';
 import * as ScheduledRunsAPI from './scheduled-runs';
@@ -1383,9 +1382,9 @@ export interface RoutineCapacityResponse {
 
 export namespace RoutineCapacityResponse {
   export interface Data {
-    included: number;
+    included: number | null;
 
-    remaining: number;
+    remaining: number | null;
 
     status: 'available' | 'exhausted';
 
@@ -3134,7 +3133,6 @@ export declare namespace Routines {
     type RunRetrieveParams as RunRetrieveParams,
     type RunListParams as RunListParams,
     type RunMetricsParams as RunMetricsParams,
-    type RunScreenshotParams as RunScreenshotParams,
   };
 
   export {

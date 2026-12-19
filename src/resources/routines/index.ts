@@ -94,7 +94,6 @@ export {
   type RunRetrieveParams,
   type RunListParams,
   type RunMetricsParams,
-  type RunScreenshotParams,
 } from './runs';
 export {
   ScheduledRuns,
