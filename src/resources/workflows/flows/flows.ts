@@ -1460,9 +1460,9 @@ export interface FlowCapacityResponse {
 
 export namespace FlowCapacityResponse {
   export interface Data {
-    included: number;
+    included: number | null;
 
-    remaining: number;
+    remaining: number | null;
 
     status: 'available' | 'exhausted';
 

@@ -3,7 +3,6 @@
 import { APIResource } from '../../core/resource';
 import * as Shared from '../shared';
 import { APIPromise } from '../../core/api-promise';
-import { buildHeaders } from '../../internal/headers';
 import { RequestOptions } from '../../internal/request-options';
 import { path } from '../../internal/utils/path';
 
@@ -51,19 +50,6 @@ export class Runs extends APIResource {
     options?: RequestOptions,
   ): APIPromise<RunMetricsResponse> {
     return this._client.get('/routines/runs/metrics', { query, ...options });
-  }
-
-  /**
-   * Redirects (302) to a freshly signed, time-limited image URL for a screenshot
-   * captured during this execution. Owner-gated: 404 if the execution or the
-   * screenshot does not belong to the caller.
-   */
-  screenshot(screenshotID: string, params: RunScreenshotParams, options?: RequestOptions): APIPromise<void> {
-    const { executionId } = params;
-    return this._client.get(path`/routines/runs/${executionId}/screenshots/${screenshotID}`, {
-      ...options,
-      headers: buildHeaders([{ Accept: '*/*' }, options?.headers]),
-    });
   }
 }
 
@@ -174,8 +160,7 @@ export namespace RunRetrieveResponse {
     /**
      * @deprecated Deprecated: use artifacts. Compatibility projection of legacy
      * screenshots and screenshot artifacts, ordered by seq. Use artifacts for File
-     * metadata. Image bytes are never returned here — fetch a fresh signed URL via GET
-     * /executions/{id}/screenshots/{screenshotId}.
+     * metadata. Image bytes are never returned here.
      */
     screenshots: Array<Data.Screenshot>;
 
@@ -258,9 +243,7 @@ export namespace RunRetrieveResponse {
       kind: string;
 
       /**
-       * Legacy screenshot id; image via GET
-       * /executions/{executionId}/screenshots/{screenshotId}. Null for every files-api
-       * artifact.
+       * Legacy screenshot id. Null for every files-api artifact.
        */
       screenshotId: string | null;
 
@@ -968,10 +951,6 @@ export interface RunMetricsParams {
   triggerId?: string;
 }
 
-export interface RunScreenshotParams {
-  executionId: string;
-}
-
 export declare namespace Runs {
   export {
     type RunRetrieveResponse as RunRetrieveResponse,
@@ -981,6 +960,5 @@ export declare namespace Runs {
     type RunRetrieveParams as RunRetrieveParams,
     type RunListParams as RunListParams,
     type RunMetricsParams as RunMetricsParams,
-    type RunScreenshotParams as RunScreenshotParams,
   };
 }

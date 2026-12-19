@@ -35,7 +35,7 @@ export {
   type ExecutionRetrieveParams,
   type ExecutionListParams,
   type ExecutionGetMetricsParams,
-} from './executions/index';
+} from './executions';
 export {
   Flows,
   type FlowCreateResponse,

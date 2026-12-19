@@ -17,6 +17,17 @@ import {
   EventIngestResponse,
   Events,
 } from './events';
+import * as ExecutionsAPI from './executions';
+import {
+  ExecutionAbortResponse,
+  ExecutionGetMetricsParams,
+  ExecutionGetMetricsResponse,
+  ExecutionListParams,
+  ExecutionListResponse,
+  ExecutionRetrieveParams,
+  ExecutionRetrieveResponse,
+  Executions,
+} from './executions';
 import * as TimezonesAPI from './timezones';
 import { TimezoneListResponse, Timezones } from './timezones';
 import * as TriggersAPI from './triggers';
@@ -46,17 +57,6 @@ import {
   ActionUpdateResponse,
   Actions,
 } from './actions/actions';
-import * as ExecutionsAPI from './executions/executions';
-import {
-  ExecutionAbortResponse,
-  ExecutionGetMetricsParams,
-  ExecutionGetMetricsResponse,
-  ExecutionListParams,
-  ExecutionListResponse,
-  ExecutionRetrieveParams,
-  ExecutionRetrieveResponse,
-  Executions,
-} from './executions/executions';
 import * as FlowsAPI from './flows/flows';
 import {
   FlowActivateParams,

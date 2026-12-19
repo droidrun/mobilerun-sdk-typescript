@@ -65,11 +65,15 @@ Methods:
 
 Types:
 
+- <code><a href="./src/resources/credentials/credentials.ts">CredentialRetrieveResponse</a></code>
 - <code><a href="./src/resources/credentials/credentials.ts">CredentialListResponse</a></code>
+- <code><a href="./src/resources/credentials/credentials.ts">CredentialRetrieveFieldResponse</a></code>
 
 Methods:
 
+- <code title="get /credentials/{credentialId}">client.credentials.<a href="./src/resources/credentials/credentials.ts">retrieve</a>(credentialID) -> CredentialRetrieveResponse</code>
 - <code title="get /credentials">client.credentials.<a href="./src/resources/credentials/credentials.ts">list</a>({ ...params }) -> CredentialListResponse</code>
+- <code title="get /credentials/{credentialId}/fields/{fieldType}">client.credentials.<a href="./src/resources/credentials/credentials.ts">retrieveField</a>(fieldType, { ...params }) -> CredentialRetrieveFieldResponse</code>
 
 ## Packages
 
@@ -941,23 +945,17 @@ Methods:
 
 Types:
 
-- <code><a href="./src/resources/workflows/executions/executions.ts">ExecutionRetrieveResponse</a></code>
-- <code><a href="./src/resources/workflows/executions/executions.ts">ExecutionListResponse</a></code>
-- <code><a href="./src/resources/workflows/executions/executions.ts">ExecutionAbortResponse</a></code>
-- <code><a href="./src/resources/workflows/executions/executions.ts">ExecutionGetMetricsResponse</a></code>
+- <code><a href="./src/resources/workflows/executions.ts">ExecutionRetrieveResponse</a></code>
+- <code><a href="./src/resources/workflows/executions.ts">ExecutionListResponse</a></code>
+- <code><a href="./src/resources/workflows/executions.ts">ExecutionAbortResponse</a></code>
+- <code><a href="./src/resources/workflows/executions.ts">ExecutionGetMetricsResponse</a></code>
 
 Methods:
 
-- <code title="get /executions/{executionId}">client.workflows.executions.<a href="./src/resources/workflows/executions/executions.ts">retrieve</a>(executionID, { ...params }) -> ExecutionRetrieveResponse</code>
-- <code title="get /executions">client.workflows.executions.<a href="./src/resources/workflows/executions/executions.ts">list</a>({ ...params }) -> ExecutionListResponse</code>
-- <code title="post /executions/{executionId}/abort">client.workflows.executions.<a href="./src/resources/workflows/executions/executions.ts">abort</a>(executionID) -> ExecutionAbortResponse</code>
-- <code title="get /executions/metrics">client.workflows.executions.<a href="./src/resources/workflows/executions/executions.ts">getMetrics</a>({ ...params }) -> ExecutionGetMetricsResponse</code>
-
-### Screenshots
-
-Methods:
-
-- <code title="get /executions/{executionId}/screenshots/{screenshotId}">client.workflows.executions.screenshots.<a href="./src/resources/workflows/executions/screenshots.ts">retrieve</a>(screenshotID, { ...params }) -> void</code>
+- <code title="get /executions/{executionId}">client.workflows.executions.<a href="./src/resources/workflows/executions.ts">retrieve</a>(executionID, { ...params }) -> ExecutionRetrieveResponse</code>
+- <code title="get /executions">client.workflows.executions.<a href="./src/resources/workflows/executions.ts">list</a>({ ...params }) -> ExecutionListResponse</code>
+- <code title="post /executions/{executionId}/abort">client.workflows.executions.<a href="./src/resources/workflows/executions.ts">abort</a>(executionID) -> ExecutionAbortResponse</code>
+- <code title="get /executions/metrics">client.workflows.executions.<a href="./src/resources/workflows/executions.ts">getMetrics</a>({ ...params }) -> ExecutionGetMetricsResponse</code>
 
 ## Timezones
 
@@ -1137,7 +1135,6 @@ Methods:
 - <code title="get /routines/runs">client.routines.runs.<a href="./src/resources/routines/runs.ts">list</a>({ ...params }) -> RunListResponse</code>
 - <code title="post /routines/runs/{executionId}/abort">client.routines.runs.<a href="./src/resources/routines/runs.ts">abort</a>(executionID) -> RunAbortResponse</code>
 - <code title="get /routines/runs/metrics">client.routines.runs.<a href="./src/resources/routines/runs.ts">metrics</a>({ ...params }) -> RunMetricsResponse</code>
-- <code title="get /routines/runs/{executionId}/screenshots/{screenshotId}">client.routines.runs.<a href="./src/resources/routines/runs.ts">screenshot</a>(screenshotID, { ...params }) -> void</code>
 
 ## Batches
 

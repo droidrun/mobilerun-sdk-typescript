@@ -74,6 +74,9 @@ import { Connect } from './resources/connect/connect';
 import {
   CredentialListParams,
   CredentialListResponse,
+  CredentialRetrieveFieldParams,
+  CredentialRetrieveFieldResponse,
+  CredentialRetrieveResponse,
   Credentials,
 } from './resources/credentials/credentials';
 import {
@@ -992,8 +995,11 @@ export declare namespace Mobilerun {
 
   export {
     Credentials as Credentials,
+    type CredentialRetrieveResponse as CredentialRetrieveResponse,
     type CredentialListResponse as CredentialListResponse,
+    type CredentialRetrieveFieldResponse as CredentialRetrieveFieldResponse,
     type CredentialListParams as CredentialListParams,
+    type CredentialRetrieveFieldParams as CredentialRetrieveFieldParams,
   };
 
   export {
