@@ -27,8 +27,11 @@ export { Compute } from './compute/compute';
 export { Connect } from './connect/connect';
 export {
   Credentials,
+  type CredentialRetrieveResponse,
   type CredentialListResponse,
+  type CredentialRetrieveFieldResponse,
   type CredentialListParams,
+  type CredentialRetrieveFieldParams,
 } from './credentials/credentials';
 export {
   Devices,
