@@ -65,11 +65,15 @@ Methods:
 
 Types:
 
+- <code><a href="./src/resources/credentials/credentials.ts">CredentialRetrieveResponse</a></code>
 - <code><a href="./src/resources/credentials/credentials.ts">CredentialListResponse</a></code>
+- <code><a href="./src/resources/credentials/credentials.ts">CredentialRetrieveFieldResponse</a></code>
 
 Methods:
 
+- <code title="get /credentials/{credentialId}">client.credentials.<a href="./src/resources/credentials/credentials.ts">retrieve</a>(credentialID) -> CredentialRetrieveResponse</code>
 - <code title="get /credentials">client.credentials.<a href="./src/resources/credentials/credentials.ts">list</a>({ ...params }) -> CredentialListResponse</code>
+- <code title="get /credentials/{credentialId}/fields/{fieldType}">client.credentials.<a href="./src/resources/credentials/credentials.ts">retrieveField</a>(fieldType, { ...params }) -> CredentialRetrieveFieldResponse</code>
 
 ## Packages
 
