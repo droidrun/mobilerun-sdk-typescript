@@ -10,7 +10,20 @@ import {
   Conversations,
 } from './conversations';
 import * as FilesAPI from './files';
-import { FileListParams, FileListResponse, Files } from './files';
+import {
+  FileCancelPendingResponse,
+  FileConfirmResponse,
+  FileDeleteResponse,
+  FileListAllParams,
+  FileListAllResponse,
+  FileListParams,
+  FileListResponse,
+  FileUpdateParams,
+  FileUpdateResponse,
+  FileUploadURLParams,
+  FileUploadURLResponse,
+  Files,
+} from './files';
 import * as ProfileAPI from './profile';
 import { Profile as ProfileAPIProfile, ProfileUpdateParams, ProfileUpdateResponse } from './profile';
 import * as RequestsAPI from './requests';
@@ -445,7 +458,20 @@ export declare namespace Agents {
     type ProfileUpdateParams as ProfileUpdateParams,
   };
 
-  export { Files as Files, type FileListResponse as FileListResponse, type FileListParams as FileListParams };
+  export {
+    Files as Files,
+    type FileUpdateResponse as FileUpdateResponse,
+    type FileListResponse as FileListResponse,
+    type FileDeleteResponse as FileDeleteResponse,
+    type FileCancelPendingResponse as FileCancelPendingResponse,
+    type FileConfirmResponse as FileConfirmResponse,
+    type FileListAllResponse as FileListAllResponse,
+    type FileUploadURLResponse as FileUploadURLResponse,
+    type FileUpdateParams as FileUpdateParams,
+    type FileListParams as FileListParams,
+    type FileListAllParams as FileListAllParams,
+    type FileUploadURLParams as FileUploadURLParams,
+  };
 
   export {
     Conversations as Conversations,
