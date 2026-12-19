@@ -53,18 +53,29 @@ export namespace EventDryRunResponse {
 
         key: string;
 
+        /**
+         * @deprecated Deprecated: use uses.
+         */
         method: string;
 
         name: string;
 
         recordingEnabled: boolean;
 
-        service:
-          'tasks_api' | 'devices_api' | 'agents_api' | 'webhooks' | 'integrations_api' | 'triggers_api';
+        /**
+         * @deprecated Deprecated: use uses.
+         */
+        service: string;
+
+        /**
+         * Authored step name; null when this step has no name. Includes hidden executable
+         * steps.
+         */
+        uses: string | null;
 
         /**
          * Nested child actions (loop/branch bodies), each the same shape as a
-         * ResolvedAction.
+         * ResolvedAction, including nullable uses and deprecated service/method.
          */
         children?: Array<unknown>;
 
@@ -80,6 +91,13 @@ export namespace EventDryRunResponse {
 
         blockedAt: string | null;
 
+        /**
+         * Why the routine is blocked: phones (every phone is unavailable; it unblocks when
+         * one returns), failures (repeated script failures) or config (invalid
+         * configuration). Null when not blocked, and for blocks that predate this field.
+         */
+        blockSource: 'phones' | 'failures' | 'config' | null;
+
         consecutiveFailures: number;
 
         cooldownScope: 'flow' | 'device';
@@ -93,6 +111,14 @@ export namespace EventDryRunResponse {
         delivery: Flow.Delivery | null;
 
         description: string | null;
+
+        /**
+         * The phones of this routine that cannot run it right now, one entry each; empty
+         * when every phone is fine. Runs skip these phones and the routine blocks only
+         * when none of its phones is left. A phone returns by itself once it is fine
+         * again. Empty while health monitoring is off.
+         */
+        deviceHealth: Array<Flow.DeviceHealth>;
 
         deviceIds: Array<string>;
 
@@ -135,6 +161,9 @@ export namespace EventDryRunResponse {
 
         ownerId: string;
 
+        /**
+         * Defaults to final.
+         */
         ownerWake: 'final' | 'off';
 
         /**
@@ -151,6 +180,8 @@ export namespace EventDryRunResponse {
          */
         resultDelivery: 'none' | 'message' | 'wake';
 
+        saveSandboxLogs: boolean;
+
         selfHealingEnabled: boolean;
 
         selfHealingMaxAttempts: number;
@@ -158,11 +189,8 @@ export namespace EventDryRunResponse {
         status: 'healthy' | 'failing' | 'blocked';
 
         /**
-         * Template-resolver semantics this flow runs under. 1 = legacy
-         * (missing/forbidden/null all resolve to ''). 2 = typed (missing/forbidden throw,
-         * a whole-token null stays JSON null). 3 = typed, key-based (steps are addressed
-         * as {{steps.<key>...}} instead of by name; trigger.payload is not available).
-         * Existing flows stay 1; new flows default to the current version.
+         * Always 3: steps are addressed as {{steps.KEY...}}; trigger.payload is not
+         * available.
          */
         templateResolutionVersion: number;
 
@@ -181,15 +209,18 @@ export namespace EventDryRunResponse {
           destination: 'mobilerun' | 'one_drive' | 'google_drive';
 
           /**
-           * Absolute destination folder; not allowed when destination is mobilerun. May
-           * contain {{meta.<name>}} (for example {{meta.shortDate}} = YYMMDD,
-           * {{meta.fileTime}} = HH-mm, in the trigger timezone) and
-           * {{event.payload.<field>}} placeholders, resolved once per run so every artifact
-           * of that run lands in the same folder. Each substituted value must be a single
-           * safe folder name (no "/", "\", "..", control characters); otherwise delivery
-           * fails with invalid_delivery_folder. With a placeholder folder, screenshots are
-           * delivered directly into the resolved folder; with a static folder they go into a
-           * per-run "<flow>-<timestamp>-<id>-screenshots" subfolder.
+           * Absolute destination folder. For destination mobilerun, a folder turns on saving
+           * a copy of the run's recording, screenshots and files.upload outputs in Mobilerun
+           * storage under that folder (counts against storage). May contain {{meta.<name>}}
+           * (for example {{meta.shortDate}} = YYMMDD, {{meta.fileTime}} = HH-mm, in the
+           * trigger timezone) and {{event.payload.<field>}} placeholders, resolved once per
+           * run so every artifact of that run lands in the same folder. Each substituted
+           * value must be a single safe folder name (no "/", "\", "..", control characters);
+           * otherwise delivery fails with invalid_delivery_folder. For OneDrive and Google
+           * Drive, screenshots are delivered directly into the resolved folder with a
+           * placeholder folder, and into a per-run "<flow>-<timestamp>-<id>-screenshots"
+           * subfolder with a static folder. Mobilerun copies always go directly into the
+           * folder.
            */
           folder?: string;
 
@@ -202,6 +233,23 @@ export namespace EventDryRunResponse {
           export interface Recording {
             filename: string;
           }
+        }
+
+        export interface DeviceHealth {
+          deviceId: string;
+
+          /**
+           * device_not_found: the phone no longer exists; permission_denied: it no longer
+           * belongs to the owner; device_terminated: it was terminated.
+           */
+          reason: 'device_not_found' | 'permission_denied' | 'device_terminated';
+
+          /**
+           * Start of the current unavailable episode; repeated failures keep it.
+           */
+          since: string | null;
+
+          status: 'unavailable';
         }
 
         export interface RecordingPolicy {
