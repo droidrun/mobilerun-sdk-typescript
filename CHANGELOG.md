@@ -1,5 +1,20 @@
 # Changelog
 
+## [6.8.0](https://github.com/droidrun/mobilerun-sdk-typescript/compare/v6.6.0...v6.8.0) (2026-12-19)
+
+
+### Features
+
+* **credentials:** expose credential reads ([e1b6933](https://github.com/droidrun/mobilerun-sdk-typescript/commit/e1b69330448410876111a7968ef2d9550ed0c83e))
+* **sdk:** proxy quota and rotate ([da74cfd](https://github.com/droidrun/mobilerun-sdk-typescript/commit/da74cfd6f5a0abd3e4a7283dc4676e49603d0edd))
+
+
+### Chores
+
+* **contract:** sync openapi.json ([70bcc8d](https://github.com/droidrun/mobilerun-sdk-typescript/commit/70bcc8d7f1f0f7f364046d20f5cccb9043979eaf))
+* release 6.8.0 ([9f80f3d](https://github.com/droidrun/mobilerun-sdk-typescript/commit/9f80f3d79d61d0ae22bc2e4e3e748201affb0fa6))
+* **sdk:** unmap number bindings ([f5e15e6](https://github.com/droidrun/mobilerun-sdk-typescript/commit/f5e15e6a383f7471ef9929629c029d340c2f5975))
+
 ## [6.6.0](https://github.com/droidrun/mobilerun-sdk-typescript/compare/v6.5.0...v6.6.0) (2026-12-11)
 
 
