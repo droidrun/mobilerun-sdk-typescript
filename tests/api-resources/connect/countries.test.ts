@@ -26,6 +26,7 @@ describe('resource countries', () => {
     await expect(
       client.connect.countries.list(
         {
+          feature: 'feature',
           page: 1,
           pageSize: 1,
           type: 'dedicated_residential',
