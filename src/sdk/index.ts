@@ -27,7 +27,6 @@ import * as KeyboardAPI from '../resources/devices/keyboard';
 import * as KioskAPI from '../resources/devices/kiosk';
 import * as LanguageAPI from '../resources/devices/language';
 import * as LocationAPI from '../resources/devices/location';
-import * as NumberAPI from '../resources/devices/number';
 import * as PackagesAPI from '../resources/devices/packages';
 import * as DevicesProfileAPI from '../resources/devices/profile';
 import * as ProxyAPI from '../resources/devices/proxy';
@@ -3416,8 +3415,6 @@ export class Device {
 
   readonly trafficSessions;
 
-  readonly number;
-
   constructor(
     readonly api: Raw,
     readonly id: string,
@@ -4046,55 +4043,6 @@ export class Device {
     };
     this.recordings = new RecordingManager(this.api, this.id);
     this.trafficSessions = new TrafficSessionManager(this.api, this.id);
-    this.number = {
-      /**
-       * Returns the cloud number bound to the device and the SIM line the device
-       * presents (carrier, number).
-       */
-      retrieve: (
-        params?: NumberAPI.NumberRetrieveParams,
-        options?: RequestOptions,
-      ): APIPromise<NumberAPI.NumberRetrieveResponse> => {
-        const result = this.api.devices.number.retrieve(
-          this.id,
-          { ...params },
-          boundOptions(options, [{ name: 'deviceId', location: 'path', value: this.id }]),
-        );
-        return result;
-      },
-      /**
-       * Binds one of your cloud numbers to the device. The device's SIM shows the number
-       * and every SMS it receives is delivered into the device's messages app. Available
-       * on devices whose capabilities report telephony. A number can be bound to one
-       * device, and a device holds one number; unbind first to move it.
-       */
-      bind: (
-        params: NumberAPI.NumberBindParams,
-        options?: RequestOptions,
-      ): APIPromise<NumberAPI.NumberBindResponse> => {
-        const result = this.api.devices.number.bind(
-          this.id,
-          { ...params },
-          boundOptions(options, [{ name: 'deviceId', location: 'path', value: this.id }]),
-        );
-        return result;
-      },
-      /**
-       * Releases the number bound to the device. The device returns to its own default
-       * line; SMS to the number stop reaching the device.
-       */
-      unbind: (
-        params?: NumberAPI.NumberUnbindParams,
-        options?: RequestOptions,
-      ): APIPromise<NumberAPI.NumberUnbindResponse> => {
-        const result = this.api.devices.number.unbind(
-          this.id,
-          { ...params },
-          boundOptions(options, [{ name: 'deviceId', location: 'path', value: this.id }]),
-        );
-        return result;
-      },
-    };
   }
 
   toJSON(): ReturnType<typeof objectSnapshot> {
