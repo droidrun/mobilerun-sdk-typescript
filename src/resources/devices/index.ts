@@ -39,15 +39,19 @@ export {
   type DeviceFingerprintResponse,
   type DeviceRetrieveCapabilitiesResponse,
   type DeviceSetNameResponse,
+  type DeviceStateHistoryResponse,
   type DeviceSummaryResponse,
+  type DeviceUpdateIdleTimeoutResponse,
   type DeviceWaitReadyResponse,
   type DeviceCreateParams,
   type DeviceListParams,
   type DeviceFingerprintParams,
   type DeviceResetParams,
   type DeviceSetNameParams,
+  type DeviceStateHistoryParams,
   type DeviceSummaryParams,
   type DeviceTerminateParams,
+  type DeviceUpdateIdleTimeoutParams,
 } from './devices';
 export {
   Esim,
@@ -71,6 +75,12 @@ export {
   type FileUploadParams,
 } from './files';
 export {
+  IdleTimeout,
+  type IdleTimeoutRetrieveResponse,
+  type IdleTimeoutUpdateResponse,
+  type IdleTimeoutUpdateParams,
+} from './idle-timeout';
+export {
   Keyboard,
   type KeyboardClearParams,
   type KeyboardKeyParams,
@@ -89,20 +99,6 @@ export {
   type LocationResetParams,
   type LocationSetParams,
 } from './location';
-export {
-  Number,
-  type NumberRetrieveResponse,
-  type NumberBindResponse,
-  type NumberUnbindResponse,
-  type NumberRetrieveParams,
-  type NumberBindParams,
-  type NumberUnbindParams,
-} from './number';
-export {
-  NumberBindings,
-  type NumberBindingListResponse,
-  type NumberBindingListCandidatesResponse,
-} from './number-bindings';
 export { Packages, type PackageListResponse, type PackageListParams } from './packages';
 export { Profile, type ProfileUpdateParams } from './profile';
 export {
@@ -115,12 +111,14 @@ export {
 export {
   Recordings,
   type RecordingListResponse,
+  type RecordingListAllResponse,
   type RecordingScreenshotsResponse,
   type RecordingStartResponse,
   type RecordingStatusResponse,
   type RecordingStopResponse,
   type RecordingListParams,
   type RecordingDeleteParams,
+  type RecordingListAllParams,
   type RecordingScreenshotsParams,
   type RecordingStartParams,
   type RecordingStatusParams,
@@ -132,10 +130,14 @@ export {
   Screenshots,
   type ScreenshotListResponse,
   type ScreenshotCaptureResponse,
+  type ScreenshotListAllResponse,
+  type ScreenshotSaveResponse,
   type ScreenshotListParams,
   type ScreenshotDeleteParams,
   type ScreenshotCaptureParams,
   type ScreenshotImageParams,
+  type ScreenshotListAllParams,
+  type ScreenshotSaveParams,
 } from './screenshots';
 export {
   State,
