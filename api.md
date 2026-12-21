@@ -467,20 +467,6 @@ Methods:
 - <code title="get /devices/{deviceId}/traffic/sessions">client.devices.trafficSessions.<a href="./src/resources/devices/traffic-sessions.ts">list</a>(deviceID, { ...params }) -> TrafficSessionListResponse</code>
 - <code title="delete /devices/{deviceId}/traffic/sessions/{sessionId}">client.devices.trafficSessions.<a href="./src/resources/devices/traffic-sessions.ts">delete</a>(sessionID, { ...params }) -> TrafficSessionDeleteResponse</code>
 
-## Number
-
-Types:
-
-- <code><a href="./src/resources/devices/number.ts">NumberRetrieveResponse</a></code>
-- <code><a href="./src/resources/devices/number.ts">NumberBindResponse</a></code>
-- <code><a href="./src/resources/devices/number.ts">NumberUnbindResponse</a></code>
-
-Methods:
-
-- <code title="get /devices/{deviceId}/number">client.devices.number.<a href="./src/resources/devices/number.ts">retrieve</a>(deviceID, { ...params }) -> NumberRetrieveResponse</code>
-- <code title="post /devices/{deviceId}/number">client.devices.number.<a href="./src/resources/devices/number.ts">bind</a>(deviceID, { ...params }) -> NumberBindResponse</code>
-- <code title="delete /devices/{deviceId}/number">client.devices.number.<a href="./src/resources/devices/number.ts">unbind</a>(deviceID, { ...params }) -> NumberUnbindResponse</code>
-
 # StreamTokens
 
 Types:
