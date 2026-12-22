@@ -17,6 +17,17 @@ import {
   EventIngestResponse,
   Events,
 } from './events';
+import * as ExecutionsAPI from './executions';
+import {
+  ExecutionAbortResponse,
+  ExecutionGetMetricsParams,
+  ExecutionGetMetricsResponse,
+  ExecutionListParams,
+  ExecutionListResponse,
+  ExecutionRetrieveParams,
+  ExecutionRetrieveResponse,
+  Executions,
+} from './executions';
 import * as TimezonesAPI from './timezones';
 import { TimezoneListResponse, Timezones } from './timezones';
 import * as TriggersAPI from './triggers';
@@ -46,16 +57,6 @@ import {
   ActionUpdateResponse,
   Actions,
 } from './actions/actions';
-import * as ExecutionsAPI from './executions/executions';
-import {
-  ExecutionAbortResponse,
-  ExecutionGetMetricsParams,
-  ExecutionGetMetricsResponse,
-  ExecutionListParams,
-  ExecutionListResponse,
-  ExecutionRetrieveResponse,
-  Executions,
-} from './executions/executions';
 import * as FlowsAPI from './flows/flows';
 import {
   FlowActivateParams,
@@ -64,15 +65,22 @@ import {
   FlowCapacityResponse,
   FlowCloneParams,
   FlowCloneResponse,
+  FlowCreateFromDocumentParams,
+  FlowCreateFromDocumentResponse,
   FlowCreateParams,
   FlowCreateResponse,
   FlowDeleteResponse,
   FlowDeliveryOptionsResponse,
+  FlowDocumentSchemaParams,
+  FlowDocumentSchemaResponse,
   FlowDryRunParams,
   FlowDryRunResponse,
   FlowListParams,
   FlowListRepairsResponse,
   FlowListResponse,
+  FlowReplaceDocumentParams,
+  FlowReplaceDocumentResponse,
+  FlowRetrieveDocumentResponse,
   FlowRetrieveRepairParams,
   FlowRetrieveRepairResponse,
   FlowRetrieveResponse,
@@ -83,6 +91,8 @@ import {
   FlowUnblockResponse,
   FlowUpdateParams,
   FlowUpdateResponse,
+  FlowValidateDocumentParams,
+  FlowValidateDocumentResponse,
   FlowValidateParams,
   FlowValidateResponse,
   FlowVerifyParams,
@@ -154,14 +164,19 @@ export declare namespace Workflows {
     type FlowActivateResponse as FlowActivateResponse,
     type FlowCapacityResponse as FlowCapacityResponse,
     type FlowCloneResponse as FlowCloneResponse,
+    type FlowCreateFromDocumentResponse as FlowCreateFromDocumentResponse,
     type FlowDeliveryOptionsResponse as FlowDeliveryOptionsResponse,
+    type FlowDocumentSchemaResponse as FlowDocumentSchemaResponse,
     type FlowDryRunResponse as FlowDryRunResponse,
     type FlowListRepairsResponse as FlowListRepairsResponse,
+    type FlowReplaceDocumentResponse as FlowReplaceDocumentResponse,
+    type FlowRetrieveDocumentResponse as FlowRetrieveDocumentResponse,
     type FlowRetrieveRepairResponse as FlowRetrieveRepairResponse,
     type FlowRunResponse as FlowRunResponse,
     type FlowTemplateContextResponse as FlowTemplateContextResponse,
     type FlowUnblockResponse as FlowUnblockResponse,
     type FlowValidateResponse as FlowValidateResponse,
+    type FlowValidateDocumentResponse as FlowValidateDocumentResponse,
     type FlowVerifyResponse as FlowVerifyResponse,
     type FlowCreateParams as FlowCreateParams,
     type FlowUpdateParams as FlowUpdateParams,
@@ -169,11 +184,15 @@ export declare namespace Workflows {
     type FlowActivateParams as FlowActivateParams,
     type FlowCapacityParams as FlowCapacityParams,
     type FlowCloneParams as FlowCloneParams,
+    type FlowCreateFromDocumentParams as FlowCreateFromDocumentParams,
+    type FlowDocumentSchemaParams as FlowDocumentSchemaParams,
     type FlowDryRunParams as FlowDryRunParams,
+    type FlowReplaceDocumentParams as FlowReplaceDocumentParams,
     type FlowRetrieveRepairParams as FlowRetrieveRepairParams,
     type FlowRunParams as FlowRunParams,
     type FlowTemplateContextParams as FlowTemplateContextParams,
     type FlowValidateParams as FlowValidateParams,
+    type FlowValidateDocumentParams as FlowValidateDocumentParams,
     type FlowVerifyParams as FlowVerifyParams,
   };
 
@@ -191,6 +210,7 @@ export declare namespace Workflows {
     type ExecutionListResponse as ExecutionListResponse,
     type ExecutionAbortResponse as ExecutionAbortResponse,
     type ExecutionGetMetricsResponse as ExecutionGetMetricsResponse,
+    type ExecutionRetrieveParams as ExecutionRetrieveParams,
     type ExecutionListParams as ExecutionListParams,
     type ExecutionGetMetricsParams as ExecutionGetMetricsParams,
   };
