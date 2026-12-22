@@ -12,6 +12,8 @@ export {
   type ProxyEnsureHealthyResponse,
   type ProxyListConnectionsResponse,
   type ProxyPingResponse,
+  type ProxyQuotaResponse,
+  type ProxyRotateResponse,
   type ProxyUpdateParams,
   type ProxyListParams,
   type ProxyBuyParams,
