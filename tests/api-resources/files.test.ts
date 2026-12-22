@@ -9,8 +9,8 @@ const client = new Mobilerun({
 
 describe('resource files', () => {
   // Mock server tests are disabled
-  test.skip('update', async () => {
-    const responsePromise = client.files.update('182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e');
+  test.skip('retrieve', async () => {
+    const responsePromise = client.files.retrieve('550e8400-e29b-41d4-a716-446655440000');
     const rawResponse = await responsePromise.asResponse();
     expect(rawResponse).toBeInstanceOf(Response);
     const response = await responsePromise;
@@ -18,18 +18,6 @@ describe('resource files', () => {
     const dataAndResponse = await responsePromise.withResponse();
     expect(dataAndResponse.data).toBe(response);
     expect(dataAndResponse.response).toBe(rawResponse);
-  });
-
-  // Mock server tests are disabled
-  test.skip('update: request options and params are passed correctly', async () => {
-    // ensure the request options are being passed correctly by passing an invalid HTTP method in order to cause an error
-    await expect(
-      client.files.update(
-        '182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e',
-        { displayName: 'x', enabled: true },
-        { path: '/_stainless_unknown_path' },
-      ),
-    ).rejects.toThrow(Mobilerun.NotFoundError);
   });
 
   // Mock server tests are disabled
@@ -47,14 +35,25 @@ describe('resource files', () => {
   // Mock server tests are disabled
   test.skip('list: request options and params are passed correctly', async () => {
     // ensure the request options are being passed correctly by passing an invalid HTTP method in order to cause an error
-    await expect(client.files.list({ zone: 'user' }, { path: '/_stainless_unknown_path' })).rejects.toThrow(
-      Mobilerun.NotFoundError,
-    );
+    await expect(
+      client.files.list(
+        {
+          attachedId: 'x',
+          attachedType: 'x',
+          billable: 'true',
+          cursor: 'cursor',
+          limit: 1,
+          purpose: 'agent_file',
+          status: 'pending',
+        },
+        { path: '/_stainless_unknown_path' },
+      ),
+    ).rejects.toThrow(Mobilerun.NotFoundError);
   });
 
   // Mock server tests are disabled
   test.skip('delete', async () => {
-    const responsePromise = client.files.delete('182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e');
+    const responsePromise = client.files.delete('550e8400-e29b-41d4-a716-446655440000');
     const rawResponse = await responsePromise.asResponse();
     expect(rawResponse).toBeInstanceOf(Response);
     const response = await responsePromise;
@@ -65,8 +64,8 @@ describe('resource files', () => {
   });
 
   // Mock server tests are disabled
-  test.skip('cancelPending', async () => {
-    const responsePromise = client.files.cancelPending('182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e');
+  test.skip('contents', async () => {
+    const responsePromise = client.files.contents('550e8400-e29b-41d4-a716-446655440000');
     const rawResponse = await responsePromise.asResponse();
     expect(rawResponse).toBeInstanceOf(Response);
     const response = await responsePromise;
@@ -77,8 +76,8 @@ describe('resource files', () => {
   });
 
   // Mock server tests are disabled
-  test.skip('confirm', async () => {
-    const responsePromise = client.files.confirm('182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e');
+  test.skip('usage', async () => {
+    const responsePromise = client.files.usage();
     const rawResponse = await responsePromise.asResponse();
     expect(rawResponse).toBeInstanceOf(Response);
     const response = await responsePromise;
@@ -86,44 +85,5 @@ describe('resource files', () => {
     const dataAndResponse = await responsePromise.withResponse();
     expect(dataAndResponse.data).toBe(response);
     expect(dataAndResponse.response).toBe(rawResponse);
-  });
-
-  // Mock server tests are disabled
-  test.skip('download', async () => {
-    const responsePromise = client.files.download('182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e');
-    const rawResponse = await responsePromise.asResponse();
-    expect(rawResponse).toBeInstanceOf(Response);
-    const response = await responsePromise;
-    expect(response).not.toBeInstanceOf(Response);
-    const dataAndResponse = await responsePromise.withResponse();
-    expect(dataAndResponse.data).toBe(response);
-    expect(dataAndResponse.response).toBe(rawResponse);
-  });
-
-  // Mock server tests are disabled
-  test.skip('uploadURL: only required params', async () => {
-    const responsePromise = client.files.uploadURL({
-      filename: 'x',
-      mimeType: 'x',
-      sizeBytes: 1,
-    });
-    const rawResponse = await responsePromise.asResponse();
-    expect(rawResponse).toBeInstanceOf(Response);
-    const response = await responsePromise;
-    expect(response).not.toBeInstanceOf(Response);
-    const dataAndResponse = await responsePromise.withResponse();
-    expect(dataAndResponse.data).toBe(response);
-    expect(dataAndResponse.response).toBe(rawResponse);
-  });
-
-  // Mock server tests are disabled
-  test.skip('uploadURL: required and optional params', async () => {
-    const response = await client.files.uploadURL({
-      filename: 'x',
-      mimeType: 'x',
-      sizeBytes: 1,
-      chatSessionId: '182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e',
-      zone: 'user',
-    });
   });
 });
