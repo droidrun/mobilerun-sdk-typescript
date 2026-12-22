@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.8.3](https://github.com/droidrun/mobilerun-sdk-typescript/compare/v6.8.2...v6.8.3) (2026-12-22)
+
+
+### Chores
+
+* **sdk:** regenerate from ce36a99 ([9c6b472](https://github.com/droidrun/mobilerun-sdk-typescript/commit/9c6b4720ec929a5bc550022338d95003f5bb00e4))
+
 ## [6.8.2](https://github.com/droidrun/mobilerun-sdk-typescript/compare/v6.8.0...v6.8.2) (2026-12-22)
 
 
