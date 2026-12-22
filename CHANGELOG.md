@@ -1,5 +1,18 @@
 # Changelog
 
+## [6.8.2](https://github.com/droidrun/mobilerun-sdk-typescript/compare/v6.8.0...v6.8.2) (2026-12-22)
+
+
+### Features
+
+* **sdk:** add schedules, commerce, element search ([9cd9fd0](https://github.com/droidrun/mobilerun-sdk-typescript/commit/9cd9fd0c4f4cd13e317e2a1e6262da4bbf6ff3bb))
+
+
+### Chores
+
+* release 6.8.2 ([71ad76f](https://github.com/droidrun/mobilerun-sdk-typescript/commit/71ad76fb29847288839b1db2cf9188d70308d0b2))
+* **sdk:** regenerate from 72eb436 ([3eb062d](https://github.com/droidrun/mobilerun-sdk-typescript/commit/3eb062de2a4888199da449852b9ef932980358be))
+
 ## [6.8.0](https://github.com/droidrun/mobilerun-sdk-typescript/compare/v6.6.0...v6.8.0) (2026-12-19)
 
 
