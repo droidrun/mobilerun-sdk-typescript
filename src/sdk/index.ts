@@ -21,6 +21,7 @@ import * as BrowserAPI from '../resources/devices/browser';
 import * as ClipboardAPI from '../resources/devices/clipboard';
 import * as DeepLinkAPI from '../resources/devices/deep-link';
 import * as DevicesAPI from '../resources/devices/devices';
+import * as ElementsAPI from '../resources/devices/elements';
 import * as DevicesFilesAPI from '../resources/devices/files';
 import * as IdleTimeoutAPI from '../resources/devices/idle-timeout';
 import * as KeyboardAPI from '../resources/devices/keyboard';
@@ -71,6 +72,8 @@ import * as LinksAPI from '../resources/credentials/packages/links';
 import * as CredentialsPackagesAPI from '../resources/credentials/packages/packages';
 import * as ApnAPI from '../resources/devices/esim/apn';
 import * as EsimAPI from '../resources/devices/esim/esim';
+import * as BatchSchedulesAPI from '../resources/routines/batch-schedules/batch-schedules';
+import * as OccurrencesAPI from '../resources/routines/batch-schedules/occurrences';
 import * as WorkflowsActionsAPI from '../resources/workflows/actions/actions';
 import * as ServicesAPI from '../resources/workflows/actions/services';
 import * as CredentialsAPI from '../resources/credentials/packages/credentials/credentials';
@@ -169,6 +172,7 @@ export class MobilerunSDK {
   readonly api: Raw;
   readonly ai: Raw['ai'];
   readonly apps: AppManager;
+  readonly commerce: Raw['commerce'];
   readonly credentials: Without<Raw['credentials'], 'packages'> & { packages: CredentialPackageManager };
   readonly devices: DeviceManager;
   readonly streamTokens: Raw['streamTokens'];
@@ -228,6 +232,7 @@ export class MobilerunSDK {
       'AI',
     ) as Raw['ai'];
     this.apps = new AppManager(this.api);
+    this.commerce = withResources(this.api.commerce, {}, 'Commerce') as Raw['commerce'];
     this.credentials = withResources(
       this.api.credentials,
       {
@@ -2598,6 +2603,7 @@ export class RoutineBatchManager {
       const pageOptions = pageRequestOptions(options, 'page', page, {
         page: params?.['page'],
         pageSize: params?.['pageSize'],
+        scheduleId: params?.['scheduleId'],
         status: params?.['status'],
       });
       const response = await this.api.routines.batches.list(
@@ -2608,6 +2614,95 @@ export class RoutineBatchManager {
       return new PagedObjectPage(
         (response['items'] ?? []).map(
           (info) => new RoutineBatch(this.api, this.flowID, info['id'], info, false, ''),
+        ),
+        response,
+        {
+          next: () =>
+            nextObjectPage(
+              response['pagination']['page'],
+              response['pagination']['hasNext'],
+              response['pagination']['pages'],
+              page,
+            ),
+          load,
+        },
+      );
+    };
+    return new ObjectPager(() => load(params?.['page']));
+  }
+}
+
+export type RoutineBatchScheduleListPage = PagedObjectPage<
+  RoutineBatchSchedule,
+  BatchSchedulesAPI.BatchScheduleListResponse
+>;
+export class RoutineBatchScheduleManager {
+  constructor(
+    readonly api: Raw,
+    readonly flowID: string,
+  ) {
+    configureObject(this);
+  }
+
+  toJSON(): ReturnType<typeof objectSnapshot> {
+    return objectSnapshot('RoutineBatchScheduleManager');
+  }
+
+  fromId(id: string): RoutineBatchSchedule {
+    return new RoutineBatchSchedule(this.api, this.flowID, id);
+  }
+
+  async get(id: string, options?: RequestOptions): Promise<RoutineBatchSchedule> {
+    const info = await this.api.routines.batchSchedules.retrieve(
+      id,
+      { flowId: this.flowID },
+      boundOptions(options, [
+        { name: 'scheduleId', location: 'path', value: id },
+        { name: 'flowId', location: 'path', value: this.flowID },
+      ]),
+    );
+    return new RoutineBatchSchedule(this.api, this.flowID, id, info, false, 'data');
+  }
+
+  /**
+   * Saves a batch template and nominal start rules. Coincident rules start one
+   * batch. Occurrences are independent: after an outage or resume, every occurrence
+   * within its starting deadline starts its own batch. Supports Idempotency-Key; a
+   * replay returns the current schedule with the original 201 status.
+   */
+  async create(
+    params: BatchSchedulesAPI.BatchScheduleCreateParams,
+    options?: RequestOptions,
+  ): Promise<RoutineBatchSchedule> {
+    const requestOptions = createRequestOptions(options);
+    const info = await this.api.routines.batchSchedules.create(
+      this.flowID,
+      { ...params },
+      boundOptions(requestOptions, [{ name: 'flowId', location: 'path', value: this.flowID }]),
+    );
+    const object = new RoutineBatchSchedule(this.api, this.flowID, info['data']['id'], info, true, 'data');
+    return object;
+  }
+
+  list(
+    params?: BatchSchedulesAPI.BatchScheduleListParams,
+    options?: RequestOptions,
+  ): ObjectPager<RoutineBatchSchedule, BatchSchedulesAPI.BatchScheduleListResponse> {
+    const load = async (
+      page: number | undefined,
+    ): Promise<PagedObjectPage<RoutineBatchSchedule, BatchSchedulesAPI.BatchScheduleListResponse>> => {
+      const pageOptions = pageRequestOptions(options, 'page', page, {
+        page: params?.['page'],
+        pageSize: params?.['pageSize'],
+      });
+      const response = await this.api.routines.batchSchedules.list(
+        this.flowID,
+        { ...params },
+        boundOptions(pageOptions, [{ name: 'flowId', location: 'path', value: this.flowID }]),
+      );
+      return new PagedObjectPage(
+        (response['items'] ?? []).map(
+          (info) => new RoutineBatchSchedule(this.api, this.flowID, info['id'], info, false, ''),
         ),
         response,
         {
@@ -3383,6 +3478,8 @@ export class Device {
 
   readonly apps;
 
+  readonly elements;
+
   readonly esim;
 
   readonly files;
@@ -3573,6 +3670,24 @@ export class Device {
         const result = this.api.devices.apps.revokePermission(
           permission,
           { ...params, deviceId: this.id },
+          boundOptions(options, [{ name: 'deviceId', location: 'path', value: this.id }]),
+        );
+        return result;
+      },
+    };
+    this.elements = {
+      /**
+       * Find elements in the main accessibility tree using literal AND criteria. Returns
+       * pre-order matches and freshness metadata; optionally waits for at least one
+       * match. Does not search the keyboard tree or prove occlusion.
+       */
+      find: (
+        params?: ElementsAPI.ElementFindParams,
+        options?: RequestOptions,
+      ): APIPromise<ElementsAPI.ElementFindResult> => {
+        const result = this.api.devices.elements.find(
+          this.id,
+          { ...params },
           boundOptions(options, [{ name: 'deviceId', location: 'path', value: this.id }]),
         );
         return result;
@@ -6858,6 +6973,8 @@ export class Routine {
 
   readonly batches;
 
+  readonly batchSchedules;
+
   readonly scheduledRuns;
 
   readonly state;
@@ -6896,6 +7013,7 @@ export class Routine {
       },
     };
     this.batches = new RoutineBatchManager(this.api, this.id);
+    this.batchSchedules = new RoutineBatchScheduleManager(this.api, this.id);
     this.scheduledRuns = {
       /**
        * Plan Run now for a future time, using the same devices, payload rules and
@@ -7623,6 +7741,132 @@ export class RoutineBatch {
       retryPoll,
       30000,
     );
+  }
+
+  async [Symbol.asyncDispose](): Promise<void> {}
+}
+
+export type RoutineBatchScheduleInfo =
+  | BatchSchedulesAPI.BatchScheduleCreateResponse
+  | BatchSchedulesAPI.BatchScheduleRetrieveResponse
+  | NonNullable<NonNullable<BatchSchedulesAPI.BatchScheduleListResponse>['items']>[number];
+
+export class RoutineBatchSchedule {
+  readonly occurrences;
+
+  constructor(
+    readonly api: Raw,
+    readonly flowID: string,
+    readonly id: string,
+    public info: RoutineBatchScheduleInfo | undefined = undefined,
+    private owned = false,
+    private infoRoot = 'data',
+  ) {
+    configureObject(this);
+    this.occurrences = {
+      /**
+       * Only planned, paused or skipped occurrences within their starting deadline are
+       * editable.
+       */
+      update: (
+        occurrenceID: string,
+        params: Omit<OccurrencesAPI.OccurrenceUpdateParams, 'scheduleId' | 'flowId'>,
+        options?: RequestOptions,
+      ): APIPromise<OccurrencesAPI.OccurrenceUpdateResponse> => {
+        const result = this.api.routines.batchSchedules.occurrences.update(
+          occurrenceID,
+          { ...params, scheduleId: this.id, flowId: this.flowID },
+          boundOptions(options, [
+            { name: 'scheduleId', location: 'path', value: this.id },
+            { name: 'flowId', location: 'path', value: this.flowID },
+          ]),
+        );
+        return result;
+      },
+      /**
+       * Upcoming editable occurrences by default, ordered by nominal time. Use
+       * status=all for history.
+       */
+      list: (
+        params?: Omit<OccurrencesAPI.OccurrenceListParams, 'flowId'>,
+        options?: RequestOptions,
+      ): APIPromise<OccurrencesAPI.OccurrenceListResponse> => {
+        const result = this.api.routines.batchSchedules.occurrences.list(
+          this.id,
+          { ...params, flowId: this.flowID },
+          boundOptions(options, [
+            { name: 'scheduleId', location: 'path', value: this.id },
+            { name: 'flowId', location: 'path', value: this.flowID },
+          ]),
+        );
+        return result;
+      },
+    };
+  }
+
+  toJSON(): ReturnType<typeof objectSnapshot> {
+    return objectSnapshot(
+      'RoutineBatchSchedule',
+      this.id,
+      this.info === undefined ? undefined : { name: this.name },
+    );
+  }
+
+  refresh(options?: RequestOptions): APIPromise<BatchSchedulesAPI.BatchScheduleRetrieveResponse> {
+    const result = this.api.routines.batchSchedules.retrieve(
+      this.id,
+      { flowId: this.flowID },
+      boundOptions(options, [
+        { name: 'scheduleId', location: 'path', value: this.id },
+        { name: 'flowId', location: 'path', value: this.flowID },
+      ]),
+    );
+    return result._thenUnwrap((info) => {
+      this.info = info;
+      this.infoRoot = 'data';
+      return info;
+    });
+  }
+
+  /** Reads the last response without making a request. */
+  get name(): string | undefined {
+    return objectFieldValue(this.info, this.infoRoot, 'name') as string | undefined;
+  }
+
+  /**
+   * Rule changes materialise independent occurrences for the next 30 days, up to 50.
+   * Retained times keep their pause or skip choices. Suspension pauses firing
+   * without changing occurrences. Occurrences are independent: after an outage or
+   * resume, every occurrence within its starting deadline starts its own batch.
+   */
+  update(
+    params?: Omit<BatchSchedulesAPI.BatchScheduleUpdateParams, 'flowId'>,
+    options?: RequestOptions,
+  ): APIPromise<BatchSchedulesAPI.BatchScheduleUpdateResponse> {
+    const result = this.api.routines.batchSchedules.update(
+      this.id,
+      { ...params, flowId: this.flowID },
+      boundOptions(options, [
+        { name: 'scheduleId', location: 'path', value: this.id },
+        { name: 'flowId', location: 'path', value: this.flowID },
+      ]),
+    );
+    return result;
+  }
+
+  /**
+   * Stops future occurrences. Batches that already started keep running.
+   */
+  delete(options?: RequestOptions): APIPromise<void> {
+    const result = this.api.routines.batchSchedules.delete(
+      this.id,
+      { flowId: this.flowID },
+      boundOptions(options, [
+        { name: 'scheduleId', location: 'path', value: this.id },
+        { name: 'flowId', location: 'path', value: this.flowID },
+      ]),
+    );
+    return result;
   }
 
   async [Symbol.asyncDispose](): Promise<void> {}

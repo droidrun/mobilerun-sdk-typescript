@@ -149,11 +149,24 @@ export interface Batch {
 
   parallelism: number;
 
+  scheduledFor: string | null;
+
+  scheduleId: string | null;
+
+  scheduleName: string | null;
+
   startAt: string | null;
 
   startedAt: string | null;
 
   status: 'pending' | 'running' | 'suspended' | 'succeeded' | 'failed' | 'cancelled';
+
+  /**
+   * Percentage 0–100 of finished items that succeeded: succeeded ÷ (succeeded +
+   * failed), by each item's final outcome; cancelled items are not counted. Null
+   * when no item finished.
+   */
+  successRate: number | null;
 }
 
 export interface BatchCondition {
@@ -417,6 +430,8 @@ export interface BatchListParams {
   page?: number;
 
   pageSize?: number;
+
+  scheduleId?: string;
 
   status?: 'pending' | 'running' | 'suspended' | 'succeeded' | 'failed' | 'cancelled';
 }

@@ -11,6 +11,24 @@ export {
   type ActionReplaceParams,
 } from './actions';
 export {
+  BatchSchedules,
+  type BatchSchedule,
+  type BatchScheduleCronRule,
+  type BatchScheduleOccurrence,
+  type BatchScheduleOnceRule,
+  type BatchScheduleRecurringRule,
+  type BatchScheduleSummary,
+  type BatchScheduleCreateResponse,
+  type BatchScheduleRetrieveResponse,
+  type BatchScheduleUpdateResponse,
+  type BatchScheduleListResponse,
+  type BatchScheduleCreateParams,
+  type BatchScheduleRetrieveParams,
+  type BatchScheduleUpdateParams,
+  type BatchScheduleListParams,
+  type BatchScheduleDeleteParams,
+} from './batch-schedules/index';
+export {
   Batches,
   type Batch,
   type BatchCondition,

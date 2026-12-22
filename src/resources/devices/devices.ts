@@ -32,6 +32,8 @@ import * as ClipboardAPI from './clipboard';
 import { Clipboard, ClipboardGetParams, ClipboardGetResponse, ClipboardSetParams } from './clipboard';
 import * as DeepLinkAPI from './deep-link';
 import { DeepLink, DeepLinkExecuteDeepLinkParams } from './deep-link';
+import * as ElementsAPI from './elements';
+import { ElementFindParams, ElementFindResult, ElementMatch, Elements } from './elements';
 import * as FilesAPI from './files';
 import {
   FileDeleteParams,
@@ -151,6 +153,7 @@ export class Devices extends APIResource {
   idleTimeout: IdleTimeoutAPI.IdleTimeout = new IdleTimeoutAPI.IdleTimeout(this._client);
   actions: ActionsAPI.Actions = new ActionsAPI.Actions(this._client);
   apps: AppsAPI.Apps = new AppsAPI.Apps(this._client);
+  elements: ElementsAPI.Elements = new ElementsAPI.Elements(this._client);
   esim: EsimAPI.Esim = new EsimAPI.Esim(this._client);
   files: FilesAPI.Files = new FilesAPI.Files(this._client);
   keyboard: KeyboardAPI.Keyboard = new KeyboardAPI.Keyboard(this._client);
@@ -1573,6 +1576,7 @@ export interface DeviceUpdateIdleTimeoutParams {
 Devices.IdleTimeout = IdleTimeout;
 Devices.Actions = Actions;
 Devices.Apps = Apps;
+Devices.Elements = Elements;
 Devices.Esim = Esim;
 Devices.Files = Files;
 Devices.Keyboard = Keyboard;
@@ -1645,6 +1649,13 @@ export declare namespace Devices {
     type AppRevokePermissionParams as AppRevokePermissionParams,
     type AppStartParams as AppStartParams,
     type AppStopParams as AppStopParams,
+  };
+
+  export {
+    Elements as Elements,
+    type ElementFindResult as ElementFindResult,
+    type ElementMatch as ElementMatch,
+    type ElementFindParams as ElementFindParams,
   };
 
   export {

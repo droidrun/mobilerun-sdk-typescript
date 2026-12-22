@@ -23,6 +23,13 @@ export {
   type AppCreateSignedUploadURLParams,
 } from './apps';
 export { Assistant } from './assistant/assistant';
+export {
+  Commerce,
+  type CommerceBalanceResponse,
+  type CommerceCatalogResponse,
+  type CommerceDevicesResponse,
+  type CommerceCatalogParams,
+} from './commerce';
 export { Compute } from './compute/compute';
 export { Connect } from './connect/connect';
 export {

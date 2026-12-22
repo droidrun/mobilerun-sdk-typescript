@@ -101,6 +101,7 @@ describe('resource batches', () => {
         {
           page: 1,
           pageSize: 1,
+          scheduleId: '182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e',
           status: 'pending',
         },
         { path: '/_stainless_unknown_path' },

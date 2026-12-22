@@ -61,6 +61,20 @@ Methods:
 - <code title="post /apps/{id}/mark-failed">client.apps.<a href="./src/resources/apps.ts">markFailed</a>(id) -> AppMarkFailedResponse</code>
 - <code title="get /apps/storage-usage">client.apps.<a href="./src/resources/apps.ts">storageUsage</a>() -> AppStorageUsageResponse</code>
 
+# Commerce
+
+Types:
+
+- <code><a href="./src/resources/commerce.ts">CommerceBalanceResponse</a></code>
+- <code><a href="./src/resources/commerce.ts">CommerceCatalogResponse</a></code>
+- <code><a href="./src/resources/commerce.ts">CommerceDevicesResponse</a></code>
+
+Methods:
+
+- <code title="get /commerce/balance">client.commerce.<a href="./src/resources/commerce.ts">balance</a>() -> CommerceBalanceResponse</code>
+- <code title="get /commerce/catalog">client.commerce.<a href="./src/resources/commerce.ts">catalog</a>({ ...params }) -> CommerceCatalogResponse</code>
+- <code title="get /commerce/devices">client.commerce.<a href="./src/resources/commerce.ts">devices</a>() -> CommerceDevicesResponse</code>
+
 # Credentials
 
 Types:
@@ -241,6 +255,17 @@ Methods:
 - <code title="delete /devices/{deviceId}/apps/{packageName}/permissions/{permission}">client.devices.apps.<a href="./src/resources/devices/apps.ts">revokePermission</a>(permission, { ...params }) -> void</code>
 - <code title="put /devices/{deviceId}/apps/{packageName}">client.devices.apps.<a href="./src/resources/devices/apps.ts">start</a>(packageName, { ...params }) -> void</code>
 - <code title="patch /devices/{deviceId}/apps/{packageName}">client.devices.apps.<a href="./src/resources/devices/apps.ts">stop</a>(packageName, { ...params }) -> void</code>
+
+## Elements
+
+Types:
+
+- <code><a href="./src/resources/devices/elements.ts">ElementFindResult</a></code>
+- <code><a href="./src/resources/devices/elements.ts">ElementMatch</a></code>
+
+Methods:
+
+- <code title="post /devices/{deviceId}/elements/find">client.devices.elements.<a href="./src/resources/devices/elements.ts">find</a>(deviceID, { ...params }) -> ElementFindResult</code>
 
 ## Esim
 
@@ -1148,6 +1173,41 @@ Methods:
 - <code title="post /routines/{flowId}/batches/{batchId}/cancel">client.routines.batches.<a href="./src/resources/routines/batches.ts">cancel</a>(batchID, { ...params }) -> BatchCancelResponse</code>
 - <code title="get /routines/{flowId}/batches/{batchId}/items">client.routines.batches.<a href="./src/resources/routines/batches.ts">listItems</a>(batchID, { ...params }) -> BatchListItemsResponse</code>
 - <code title="get /routines/{flowId}/batches/{batchId}/results">client.routines.batches.<a href="./src/resources/routines/batches.ts">results</a>(batchID, { ...params }) -> BatchItemWithResult</code>
+
+## BatchSchedules
+
+Types:
+
+- <code><a href="./src/resources/routines/batch-schedules/batch-schedules.ts">BatchSchedule</a></code>
+- <code><a href="./src/resources/routines/batch-schedules/batch-schedules.ts">BatchScheduleCronRule</a></code>
+- <code><a href="./src/resources/routines/batch-schedules/batch-schedules.ts">BatchScheduleOccurrence</a></code>
+- <code><a href="./src/resources/routines/batch-schedules/batch-schedules.ts">BatchScheduleOnceRule</a></code>
+- <code><a href="./src/resources/routines/batch-schedules/batch-schedules.ts">BatchScheduleRecurringRule</a></code>
+- <code><a href="./src/resources/routines/batch-schedules/batch-schedules.ts">BatchScheduleSummary</a></code>
+- <code><a href="./src/resources/routines/batch-schedules/batch-schedules.ts">BatchScheduleCreateResponse</a></code>
+- <code><a href="./src/resources/routines/batch-schedules/batch-schedules.ts">BatchScheduleRetrieveResponse</a></code>
+- <code><a href="./src/resources/routines/batch-schedules/batch-schedules.ts">BatchScheduleUpdateResponse</a></code>
+- <code><a href="./src/resources/routines/batch-schedules/batch-schedules.ts">BatchScheduleListResponse</a></code>
+
+Methods:
+
+- <code title="post /routines/{flowId}/batch-schedules">client.routines.batchSchedules.<a href="./src/resources/routines/batch-schedules/batch-schedules.ts">create</a>(flowID, { ...params }) -> BatchScheduleCreateResponse</code>
+- <code title="get /routines/{flowId}/batch-schedules/{scheduleId}">client.routines.batchSchedules.<a href="./src/resources/routines/batch-schedules/batch-schedules.ts">retrieve</a>(scheduleID, { ...params }) -> BatchScheduleRetrieveResponse</code>
+- <code title="patch /routines/{flowId}/batch-schedules/{scheduleId}">client.routines.batchSchedules.<a href="./src/resources/routines/batch-schedules/batch-schedules.ts">update</a>(scheduleID, { ...params }) -> BatchScheduleUpdateResponse</code>
+- <code title="get /routines/{flowId}/batch-schedules">client.routines.batchSchedules.<a href="./src/resources/routines/batch-schedules/batch-schedules.ts">list</a>(flowID, { ...params }) -> BatchScheduleListResponse</code>
+- <code title="delete /routines/{flowId}/batch-schedules/{scheduleId}">client.routines.batchSchedules.<a href="./src/resources/routines/batch-schedules/batch-schedules.ts">delete</a>(scheduleID, { ...params }) -> void</code>
+
+### Occurrences
+
+Types:
+
+- <code><a href="./src/resources/routines/batch-schedules/occurrences.ts">OccurrenceUpdateResponse</a></code>
+- <code><a href="./src/resources/routines/batch-schedules/occurrences.ts">OccurrenceListResponse</a></code>
+
+Methods:
+
+- <code title="patch /routines/{flowId}/batch-schedules/{scheduleId}/occurrences/{occurrenceId}">client.routines.batchSchedules.occurrences.<a href="./src/resources/routines/batch-schedules/occurrences.ts">update</a>(occurrenceID, { ...params }) -> OccurrenceUpdateResponse</code>
+- <code title="get /routines/{flowId}/batch-schedules/{scheduleId}/occurrences">client.routines.batchSchedules.occurrences.<a href="./src/resources/routines/batch-schedules/occurrences.ts">list</a>(scheduleID, { ...params }) -> OccurrenceListResponse</code>
 
 ## ScheduledRuns
 
