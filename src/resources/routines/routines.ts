@@ -89,6 +89,25 @@ import {
   StateListVersionsParams,
   StateListVersionsResponse,
 } from './state';
+import * as BatchSchedulesAPI from './batch-schedules/batch-schedules';
+import {
+  BatchSchedule,
+  BatchScheduleCreateParams,
+  BatchScheduleCreateResponse,
+  BatchScheduleCronRule,
+  BatchScheduleDeleteParams,
+  BatchScheduleListParams,
+  BatchScheduleListResponse,
+  BatchScheduleOccurrence,
+  BatchScheduleOnceRule,
+  BatchScheduleRecurringRule,
+  BatchScheduleRetrieveParams,
+  BatchScheduleRetrieveResponse,
+  BatchScheduleSummary,
+  BatchScheduleUpdateParams,
+  BatchScheduleUpdateResponse,
+  BatchSchedules,
+} from './batch-schedules/batch-schedules';
 import { APIPromise } from '../../core/api-promise';
 import { RequestOptions } from '../../internal/request-options';
 import { path } from '../../internal/utils/path';
@@ -96,6 +115,7 @@ import { path } from '../../internal/utils/path';
 export class Routines extends APIResource {
   runs: RunsAPI.Runs = new RunsAPI.Runs(this._client);
   batches: BatchesAPI.Batches = new BatchesAPI.Batches(this._client);
+  batchSchedules: BatchSchedulesAPI.BatchSchedules = new BatchSchedulesAPI.BatchSchedules(this._client);
   scheduledRuns: ScheduledRunsAPI.ScheduledRuns = new ScheduledRunsAPI.ScheduledRuns(this._client);
   state: StateAPI.State = new StateAPI.State(this._client);
   actions: ActionsAPI.Actions = new ActionsAPI.Actions(this._client);
@@ -3088,6 +3108,7 @@ export interface RoutineVerifyParams {
 
 Routines.Runs = Runs;
 Routines.Batches = Batches;
+Routines.BatchSchedules = BatchSchedules;
 Routines.ScheduledRuns = ScheduledRuns;
 Routines.State = State;
 Routines.Actions = Actions;
@@ -3156,6 +3177,25 @@ export declare namespace Routines {
     type BatchCancelParams as BatchCancelParams,
     type BatchListItemsParams as BatchListItemsParams,
     type BatchResultsParams as BatchResultsParams,
+  };
+
+  export {
+    BatchSchedules as BatchSchedules,
+    type BatchSchedule as BatchSchedule,
+    type BatchScheduleCronRule as BatchScheduleCronRule,
+    type BatchScheduleOccurrence as BatchScheduleOccurrence,
+    type BatchScheduleOnceRule as BatchScheduleOnceRule,
+    type BatchScheduleRecurringRule as BatchScheduleRecurringRule,
+    type BatchScheduleSummary as BatchScheduleSummary,
+    type BatchScheduleCreateResponse as BatchScheduleCreateResponse,
+    type BatchScheduleRetrieveResponse as BatchScheduleRetrieveResponse,
+    type BatchScheduleUpdateResponse as BatchScheduleUpdateResponse,
+    type BatchScheduleListResponse as BatchScheduleListResponse,
+    type BatchScheduleCreateParams as BatchScheduleCreateParams,
+    type BatchScheduleRetrieveParams as BatchScheduleRetrieveParams,
+    type BatchScheduleUpdateParams as BatchScheduleUpdateParams,
+    type BatchScheduleListParams as BatchScheduleListParams,
+    type BatchScheduleDeleteParams as BatchScheduleDeleteParams,
   };
 
   export {

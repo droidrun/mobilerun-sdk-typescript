@@ -53,6 +53,7 @@ export {
   type DeviceTerminateParams,
   type DeviceUpdateIdleTimeoutParams,
 } from './devices';
+export { Elements, type ElementFindResult, type ElementMatch, type ElementFindParams } from './elements';
 export {
   Esim,
   type EsimListResponse,

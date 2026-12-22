@@ -31,6 +31,13 @@ import {
   Apps,
 } from './resources/apps';
 import {
+  Commerce,
+  CommerceBalanceResponse,
+  CommerceCatalogParams,
+  CommerceCatalogResponse,
+  CommerceDevicesResponse,
+} from './resources/commerce';
+import {
   FileListParams,
   FileListResponse,
   FileRetrieveResponse,
@@ -924,6 +931,7 @@ export class Mobilerun {
 
   ai: API.AI = new API.AI(this);
   apps: API.Apps = new API.Apps(this);
+  commerce: API.Commerce = new API.Commerce(this);
   credentials: API.Credentials = new API.Credentials(this);
   devices: API.Devices = new API.Devices(this);
   streamTokens: API.StreamTokens = new API.StreamTokens(this);
@@ -952,6 +960,7 @@ export class Mobilerun {
 
 Mobilerun.AI = AI;
 Mobilerun.Apps = Apps;
+Mobilerun.Commerce = Commerce;
 Mobilerun.Credentials = Credentials;
 Mobilerun.Devices = Devices;
 Mobilerun.StreamTokens = StreamTokens;
@@ -991,6 +1000,14 @@ export declare namespace Mobilerun {
     type AppStorageUsageResponse as AppStorageUsageResponse,
     type AppListParams as AppListParams,
     type AppCreateSignedUploadURLParams as AppCreateSignedUploadURLParams,
+  };
+
+  export {
+    Commerce as Commerce,
+    type CommerceBalanceResponse as CommerceBalanceResponse,
+    type CommerceCatalogResponse as CommerceCatalogResponse,
+    type CommerceDevicesResponse as CommerceDevicesResponse,
+    type CommerceCatalogParams as CommerceCatalogParams,
   };
 
   export {
