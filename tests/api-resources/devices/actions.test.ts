@@ -97,7 +97,6 @@ describe('resource actions', () => {
       startY: 0,
       holdMs: 0,
       humanize: true,
-      stealth: true,
       'X-Device-Display-ID': 0,
     });
   });
@@ -120,7 +119,6 @@ describe('resource actions', () => {
       x: 0,
       y: 0,
       humanize: true,
-      stealth: true,
       'X-Device-Display-ID': 0,
     });
   });
