@@ -197,12 +197,6 @@ export interface ActionSwipeParams {
   humanize?: boolean;
 
   /**
-   * @deprecated Body param: Deprecated: use humanize. Both names must agree when
-   * supplied together.
-   */
-  stealth?: boolean;
-
-  /**
    * Header param
    */
   'X-Device-Display-ID'?: number;
@@ -224,12 +218,6 @@ export interface ActionTapParams {
    * false.
    */
   humanize?: boolean;
-
-  /**
-   * @deprecated Body param: Deprecated: use humanize. Both names must agree when
-   * supplied together.
-   */
-  stealth?: boolean;
 
   /**
    * Header param
